@@ -15,7 +15,8 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     InlineKeyboardButton,
     CallbackQuery,
-    FSInputFile
+    FSInputFile,
+    WebAppInfo
 )
 
 from dotenv import load_dotenv
@@ -35,6 +36,11 @@ from database import (
 load_dotenv()
 
 TOKEN = os.getenv("BOT_TOKEN")
+
+MINI_APP_URL = os.getenv("WEBAPP_URL")
+
+if not MINI_APP_URL:
+    raise ValueError("Не найден WEBAPP_URL")
 
 if not TOKEN:
     raise ValueError("Не найден BOT_TOKEN в файле .env")
@@ -312,9 +318,9 @@ async def start_handler(message: Message):
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="🚀 Запустить Mini App",
-                    callback_data="open_app"
-                )
+                text="🚀 Запустить Mini App",
+                web_app=WebAppInfo(url=MINI_APP_URL)
+                )   
             ],
             [
                 InlineKeyboardButton(
