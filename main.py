@@ -1,6 +1,13 @@
 import asyncio
 import os
 
+import hmac
+import hashlib
+import json
+import time
+
+from urllib.parse import parse_qsl
+
 from pathlib import Path
 from aiohttp import web
 
@@ -69,9 +76,88 @@ async def static_handler(request):
 
     return web.FileResponse(file_path)
 
+def validate_telegram_data(init_data: str):
+    try:
+        data = dict(parse_qsl(init_data, keep_blank_values=True))
+
+        received_hash = data.pop("hash", None)
+
+        if not received_hash:
+            return None
+
+        data_check_string = "\n".join(
+            f"{key}={value}"
+            for key, value in sorted(data.items())
+        )
+
+        secret_key = hmac.new(
+            b"WebAppData",
+            TOKEN.encode(),
+            hashlib.sha256
+        ).digest()
+
+        calculated_hash = hmac.new(
+            secret_key,
+            data_check_string.encode(),
+            hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(calculated_hash, received_hash):
+            return None
+
+        auth_date = int(data.get("auth_date", 0))
+
+        if time.time() - auth_date > 86400 or auth_date > time.time() + 60:
+            return None
+
+        user = json.loads(data.get("user", "{}"))
+
+        if not user.get("id"):
+            return None
+
+        return user
+
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return None
+
+async def auth_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+
+    if not isinstance(init_data, str) or not init_data:
+        return web.json_response(
+            {"ok": False, "error": "Missing initData"},
+            status=400
+        )
+
+    user = validate_telegram_data(init_data)
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid Telegram authorization"},
+            status=401
+        )
+
+    return web.json_response({
+        "ok": True,
+        "user": {
+            "id": user["id"],
+            "first_name": user.get("first_name"),
+            "username": user.get("username")
+        }
+    })
+
 async def start_web_server():
     app = web.Application()
     app.router.add_get("/", index_handler)
+    app.router.add_post("/api/auth", auth_handler)
     app.router.add_get("/{filename}", static_handler)
 
     runner = web.AppRunner(app)
