@@ -1,4 +1,3 @@
-
 import asyncio
 import os
 
@@ -49,7 +48,6 @@ class Registration(StatesGroup):
     avatar = State()
     age = State()
     gender = State()
-    looking_for = State()
     city = State()
     interests = State()
     bio = State()
@@ -93,6 +91,7 @@ def get_main_menu(has_profile=False):
 
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
+
 def get_settings_menu(profile):
 
     notifications = profile["notifications"]
@@ -109,12 +108,6 @@ def get_settings_menu(profile):
                 InlineKeyboardButton(
                     text="✏️ Изменить анкету",
                     callback_data="edit_profile"
-                )
-            ],
-            [
-                InlineKeyboardButton(
-                    text="🔎 Изменить настройки поиска",
-                    callback_data="edit_search"
                 )
             ],
             [
@@ -137,6 +130,7 @@ def get_settings_menu(profile):
             ]
         ]
     )
+
 
 def get_edit_profile_menu():
     return InlineKeyboardMarkup(
@@ -255,21 +249,6 @@ def get_gender_keyboard():
     )
 
 
-def get_looking_keyboard():
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="Мужской пол",
-                    callback_data="looking:male"
-                ),
-                InlineKeyboardButton(
-                    text="Женский пол",
-                    callback_data="looking:female"
-                )
-            ]
-        ]
-    )
 
 
 def get_skip_keyboard():
@@ -287,29 +266,34 @@ def get_skip_keyboard():
 
 # /START
 
+
 @dp.message(CommandStart())
 async def start_handler(message: Message):
 
-    profile = get_profile(message.from_user.id)
-
-    if profile:
-        text = (
-            "С возвращением в ANON! 👋\n\n"
-            "Твоя анкета уже создана."
-        )
-    else:
-        text = (
-            "Привет! 👋\n\n"
-            "Добро пожаловать в ANON.\n"
-            "Здесь знакомятся сначала с человеком, "
-            "а уже потом узнают его внешность."
-        )
-
-    await message.answer(
-        text,
-        reply_markup=get_main_menu(bool(profile))
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="🚀 Запустить Mini App",
+                    callback_data="open_app"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🆘 Поддержка",
+                    url="https://t.me/ANON_supp"
+                )
+            ]
+        ]
     )
 
+    await message.answer(
+        "Привет! 👋\n\n"
+        "Добро пожаловать в ANON.\n"
+        "Знакомство начинается с личности.\n\n"
+        "Нажми кнопку ниже, чтобы начать.",
+        reply_markup=keyboard
+    )
 
 # НАЧАЛО РЕГИСТРАЦИИ
 
@@ -435,35 +419,14 @@ async def gender_handler(callback: CallbackQuery, state: FSMContext):
 
     gender = callback.data.split(":")[1]
 
-    await state.update_data(gender=gender)
-    await state.set_state(Registration.looking_for)
-
-    await callback.answer()
-
-    await callback.message.answer(
-        "С кем ты хочешь знакомиться?",
-        reply_markup=get_looking_keyboard()
-    )
-
-
-# КОГО ИЩЕТ ПОЛЬЗОВАТЕЛЬ
-
-@dp.callback_query(
-    Registration.looking_for,
-    F.data.startswith("looking:")
-)
-async def looking_handler(callback: CallbackQuery, state: FSMContext):
-
-    looking_for = callback.data.split(":")[1]
-
-    if looking_for not in ["male", "female"]:
+    if gender not in ["male", "female"]:
         await callback.answer(
             "Выбери один из доступных вариантов.",
             show_alert=True
         )
         return
 
-    await state.update_data(looking_for=looking_for)
+    await state.update_data(gender=gender)
     await state.set_state(Registration.city)
 
     await callback.answer()
@@ -473,7 +436,6 @@ async def looking_handler(callback: CallbackQuery, state: FSMContext):
         "Это необязательно.",
         reply_markup=get_skip_keyboard()
     )
-
 
 # ГОРОД
 
@@ -608,7 +570,6 @@ async def finish_registration(
         avatar=data["avatar"],
         age=data["age"],
         gender=data["gender"],
-        looking_for=data["looking_for"],
         city=data.get("city"),
         interests=data.get("interests"),
         bio=data.get("bio")
@@ -623,7 +584,6 @@ async def finish_registration(
         f"👤 Ник: {data['nickname']}\n"
         f"🎂 Возраст: {data['age']}\n"
         f"Пол: {data['gender']}\n"
-        f"Кого ищешь: {data['looking_for']}\n"
         f"Город: {data.get('city') or 'Не указан'}\n"
         f"Интересы: {data.get('interests') or 'Не указаны'}\n"
         f"О себе: {data.get('bio') or 'Не указано'}\n\n"
@@ -826,15 +786,7 @@ async def choose_edit_field_handler(
 
     await callback.answer()
 
-@dp.callback_query(F.data == "edit_search")
-async def edit_search_handler(callback: CallbackQuery):
 
-    await callback.answer()
-
-    await callback.message.answer(
-        "С кем ты хочешь знакомиться?",
-        reply_markup=get_looking_keyboard()
-    )
 
 @dp.callback_query(F.data == "toggle_notifications")
 async def toggle_notifications_handler(callback: CallbackQuery):
@@ -904,31 +856,6 @@ async def cancel_delete_handler(callback: CallbackQuery):
         reply_markup=get_settings_menu(profile)
     )
 
-@dp.callback_query(F.data.startswith("looking:"))
-async def update_search_handler(callback: CallbackQuery):
-
-    looking_for = callback.data.split(":")[1]
-
-    if looking_for not in ["male", "female"]:
-        await callback.answer(
-            "Выбери один из доступных вариантов.",
-            show_alert=True
-        )
-        return
-
-    update_profile(
-        callback.from_user.id,
-        looking_for=looking_for
-    )
-
-    await callback.answer("Настройки поиска обновлены!")
-
-    profile = get_profile(callback.from_user.id)
-
-    await callback.message.answer(
-        "Настройки поиска сохранены!",
-        reply_markup=get_settings_menu(profile)
-    )
 
 # СОХРАНЕНИЕ ИЗМЕНЕНИЙ ТЕКСТОВЫХ ПОЛЕЙ
 
