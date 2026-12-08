@@ -1,0 +1,1082 @@
+
+import asyncio
+import os
+
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import CommandStart, Command
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.memory import MemoryStorage
+
+from aiogram.types import (
+    Message,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
+    CallbackQuery,
+    FSInputFile
+)
+
+from dotenv import load_dotenv
+
+from database import (
+    init_db,
+    get_profile,
+    save_profile,
+    update_profile,
+    delete_profile,
+    get_matching_profiles,
+    add_like,
+    is_mutual_like
+)
+
+
+load_dotenv()
+
+TOKEN = os.getenv("BOT_TOKEN")
+
+if not TOKEN:
+    raise ValueError("Не найден BOT_TOKEN в файле .env")
+
+
+bot = Bot(token=TOKEN)
+dp = Dispatcher(storage=MemoryStorage())
+
+
+# ЭТАПЫ РЕГИСТРАЦИИ
+
+class Registration(StatesGroup):
+    nickname = State()
+    avatar = State()
+    age = State()
+    gender = State()
+    looking_for = State()
+    city = State()
+    interests = State()
+    bio = State()
+
+class EditProfile(StatesGroup):
+    waiting_value = State()
+
+# ГЛАВНОЕ МЕНЮ
+
+def get_main_menu(has_profile=False):
+
+    if not has_profile:
+        buttons = [
+            [
+                InlineKeyboardButton(
+                    text="📝 Заполнить анкету",
+                    callback_data="profile_create"
+                )
+            ]
+        ]
+
+    else:
+        buttons = [
+            [
+                InlineKeyboardButton(
+                    text="🔎 Найти собеседника",
+                    callback_data="find_people"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="👤 Моя анкета",
+                    callback_data="my_profile"
+                ),
+                InlineKeyboardButton(
+                    text="⚙️ Настройки",
+                    callback_data="settings"
+                )
+            ]
+        ]
+
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+def get_settings_menu(profile):
+
+    notifications = profile["notifications"]
+
+    notification_text = (
+        "🔔 Уведомления: включены"
+        if notifications
+        else "🔕 Уведомления: выключены"
+    )
+
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="✏️ Изменить анкету",
+                    callback_data="edit_profile"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🔎 Изменить настройки поиска",
+                    callback_data="edit_search"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=notification_text,
+                    callback_data="toggle_notifications"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🗑 Удалить анкету",
+                    callback_data="delete_profile"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="⬅️ Назад",
+                    callback_data="back_menu"
+                )
+            ]
+        ]
+    )
+
+def get_edit_profile_menu():
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="👤 Никнейм",
+                    callback_data="edit:nickname"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🎭 Аватар",
+                    callback_data="edit:avatar"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🎂 Возраст",
+                    callback_data="edit:age"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="Пол",
+                    callback_data="edit:gender"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🏙 Город",
+                    callback_data="edit:city"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="⭐ Интересы",
+                    callback_data="edit:interests"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="📝 О себе",
+                    callback_data="edit:bio"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="⬅️ Назад",
+                    callback_data="settings"
+                )
+            ]
+        ]
+    )
+
+def get_delete_confirmation_menu():
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="🗑 Да, удалить",
+                    callback_data="confirm_delete"
+                ),
+                InlineKeyboardButton(
+                    text="❌ Отмена",
+                    callback_data="cancel_delete"
+                )
+            ]
+        ]
+    )
+
+# КЛАВИАТУРА АВАТАРОВ
+
+
+def get_avatar_keyboard():
+    buttons = []
+
+    for i in range(1, 25):
+        avatar_key = f"avatar_{i:02d}"
+        buttons.append(
+            InlineKeyboardButton(
+                text=f"Аватар {i}",
+                callback_data=f"avatar:{avatar_key}"
+            )
+        )
+
+    rows = [
+        buttons[i:i + 3]
+        for i in range(0, len(buttons), 3)
+    ]
+
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+AVATARS = {
+    f"avatar_{i:02d}": f"avatar_{i:02d}.jpg"
+    for i in range(1, 25)
+}
+
+
+
+def get_gender_keyboard():
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Мужской",
+                    callback_data="gender:male"
+                ),
+                InlineKeyboardButton(
+                    text="Женский",
+                    callback_data="gender:female"
+                )
+            ]
+        ]
+    )
+
+
+def get_looking_keyboard():
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Мужской пол",
+                    callback_data="looking:male"
+                ),
+                InlineKeyboardButton(
+                    text="Женский пол",
+                    callback_data="looking:female"
+                )
+            ]
+        ]
+    )
+
+
+def get_skip_keyboard():
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Пропустить",
+                    callback_data="skip"
+                )
+            ]
+        ]
+    )
+
+
+# /START
+
+@dp.message(CommandStart())
+async def start_handler(message: Message):
+
+    profile = get_profile(message.from_user.id)
+
+    if profile:
+        text = (
+            "С возвращением в ANON! 👋\n\n"
+            "Твоя анкета уже создана."
+        )
+    else:
+        text = (
+            "Привет! 👋\n\n"
+            "Добро пожаловать в ANON.\n"
+            "Здесь знакомятся сначала с человеком, "
+            "а уже потом узнают его внешность."
+        )
+
+    await message.answer(
+        text,
+        reply_markup=get_main_menu(bool(profile))
+    )
+
+
+# НАЧАЛО РЕГИСТРАЦИИ
+
+@dp.callback_query(F.data == "profile_create")
+async def profile_create(callback: CallbackQuery, state: FSMContext):
+
+    await callback.answer()
+
+    await state.clear()
+    await state.set_state(Registration.nickname)
+
+    await callback.message.answer(
+        "Давай создадим твою анкету! ✨\n\n"
+        "Для начала придумай себе никнейм."
+    )
+
+
+# НИКНЕЙМ
+
+
+@dp.message(Registration.nickname)
+async def nickname_handler(message: Message, state: FSMContext):
+
+    nickname = message.text.strip() if message.text else ""
+
+    if len(nickname) < 2 or len(nickname) > 20:
+        await message.answer(
+            "Ник должен содержать от 2 до 20 символов. Попробуй ещё раз."
+        )
+        return
+
+    await state.update_data(nickname=nickname)
+    await state.set_state(Registration.avatar)
+
+    await message.answer(
+        "Выбери свой аватар из 24 вариантов:"
+    )
+
+    for avatar_key, filename in AVATARS.items():
+        avatar_path = os.path.join("avatars", filename)
+
+        keyboard = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="Выбрать",
+                        callback_data=f"avatar:{avatar_key}"
+                    )
+                ]
+            ]
+        )
+
+        await message.answer_photo(
+            photo=FSInputFile(avatar_path),
+            caption=f"Аватар {avatar_key.split('_')[1]}",
+            reply_markup=keyboard
+        )
+
+
+
+# АВАТАР
+
+@dp.callback_query(
+    Registration.avatar,
+    F.data.startswith("avatar:")
+)
+async def avatar_handler(callback: CallbackQuery, state: FSMContext):
+
+    avatar_key = callback.data.split(":")[1]
+    avatar = AVATARS.get(avatar_key)
+
+    if not avatar:
+        await callback.answer("Неизвестный аватар", show_alert=True)
+        return
+
+    await state.update_data(avatar=avatar)
+    await state.set_state(Registration.age)
+
+    await callback.answer("Аватар выбран!")
+
+    avatar_path = os.path.join("avatars", avatar)
+
+    await callback.message.answer_photo(
+        photo=FSInputFile(avatar_path),
+        caption="Твой аватар выбран! ✅"
+    )
+
+    await callback.message.answer(
+        "Сколько тебе лет? Введи число."
+    )
+
+# ВОЗРАСТ
+
+@dp.message(Registration.age)
+async def age_handler(message: Message, state: FSMContext):
+
+    try:
+        age = int(message.text)
+    except (ValueError, TypeError):
+        await message.answer("Введи возраст числом.")
+        return
+
+    if age < 13 or age > 99:
+        await message.answer("Укажи возраст от 13 до 99 лет.")
+        return
+
+    await state.update_data(age=age)
+    await state.set_state(Registration.gender)
+
+    await message.answer(
+        "Укажи свой пол:",
+        reply_markup=get_gender_keyboard()
+    )
+
+
+# ПОЛ
+
+@dp.callback_query(
+    Registration.gender,
+    F.data.startswith("gender:")
+)
+async def gender_handler(callback: CallbackQuery, state: FSMContext):
+
+    gender = callback.data.split(":")[1]
+
+    await state.update_data(gender=gender)
+    await state.set_state(Registration.looking_for)
+
+    await callback.answer()
+
+    await callback.message.answer(
+        "С кем ты хочешь знакомиться?",
+        reply_markup=get_looking_keyboard()
+    )
+
+
+# КОГО ИЩЕТ ПОЛЬЗОВАТЕЛЬ
+
+@dp.callback_query(
+    Registration.looking_for,
+    F.data.startswith("looking:")
+)
+async def looking_handler(callback: CallbackQuery, state: FSMContext):
+
+    looking_for = callback.data.split(":")[1]
+
+    if looking_for not in ["male", "female"]:
+        await callback.answer(
+            "Выбери один из доступных вариантов.",
+            show_alert=True
+        )
+        return
+
+    await state.update_data(looking_for=looking_for)
+    await state.set_state(Registration.city)
+
+    await callback.answer()
+
+    await callback.message.answer(
+        "Из какого ты города?\n\n"
+        "Это необязательно.",
+        reply_markup=get_skip_keyboard()
+    )
+
+
+# ГОРОД
+
+@dp.message(Registration.city)
+async def city_handler(message: Message, state: FSMContext):
+
+    city = message.text.strip() if message.text else ""
+
+    if len(city) > 50:
+        await message.answer("Слишком длинное название. Попробуй ещё раз.")
+        return
+
+    await state.update_data(city=city or None)
+    await state.set_state(Registration.interests)
+
+    await message.answer(
+        "Расскажи о своих интересах.\n\n"
+        "Например: музыка, игры, спорт, кино.",
+        reply_markup=get_skip_keyboard()
+    )
+
+
+# ИНТЕРЕСЫ
+
+@dp.message(Registration.interests)
+async def interests_handler(message: Message, state: FSMContext):
+
+    interests = message.text.strip() if message.text else ""
+
+    if len(interests) > 200:
+        await message.answer("Сократи интересы до 200 символов.")
+        return
+
+    await state.update_data(interests=interests or None)
+    await state.set_state(Registration.bio)
+
+    await message.answer(
+        "Теперь напиши немного о себе.\n\n"
+        "Это описание увидят другие пользователи.",
+        reply_markup=get_skip_keyboard()
+    )
+
+
+# ОПИСАНИЕ
+
+@dp.message(Registration.bio)
+async def bio_handler(message: Message, state: FSMContext):
+
+    bio = message.text.strip() if message.text else ""
+
+    if len(bio) > 500:
+        await message.answer("Описание должно быть не длиннее 500 символов.")
+        return
+
+    await state.update_data(bio=bio or None)
+
+    await finish_registration(
+        message,
+        state,
+        message.from_user.id
+    )
+
+
+# ПРОПУСК НЕОБЯЗАТЕЛЬНЫХ ШАГОВ
+
+@dp.callback_query(
+    F.data == "skip",
+    Registration.city
+)
+async def skip_city(callback: CallbackQuery, state: FSMContext):
+
+    await state.update_data(city=None)
+    await state.set_state(Registration.interests)
+
+    await callback.answer()
+
+    await callback.message.answer(
+        "Расскажи о своих интересах.\n\n"
+        "Например: музыка, игры, спорт, кино.",
+        reply_markup=get_skip_keyboard()
+    )
+
+
+@dp.callback_query(
+    F.data == "skip",
+    Registration.interests
+)
+async def skip_interests(callback: CallbackQuery, state: FSMContext):
+
+    await state.update_data(interests=None)
+    await state.set_state(Registration.bio)
+
+    await callback.answer()
+
+    await callback.message.answer(
+        "Теперь напиши немного о себе.\n\n"
+        "Это описание увидят другие пользователи.",
+        reply_markup=get_skip_keyboard()
+    )
+
+
+@dp.callback_query(
+    F.data == "skip",
+    Registration.bio
+)
+async def skip_bio(callback: CallbackQuery, state: FSMContext):
+
+    await state.update_data(bio=None)
+
+    await callback.answer()
+
+    await finish_registration(
+        callback.message,
+        state,
+        callback.from_user.id
+    )
+
+
+# СОХРАНЕНИЕ АНКЕТЫ
+
+async def finish_registration(
+    message: Message,
+    state: FSMContext,
+    user_id: int
+):
+
+    data = await state.get_data()
+
+    save_profile(
+        user_id=user_id,
+        nickname=data["nickname"],
+        avatar=data["avatar"],
+        age=data["age"],
+        gender=data["gender"],
+        looking_for=data["looking_for"],
+        city=data.get("city"),
+        interests=data.get("interests"),
+        bio=data.get("bio")
+    )
+
+    await state.clear()
+
+    avatar_path = os.path.join("avatars", data["avatar"])
+
+    caption = (
+        "🎉 Твоя анкета создана!\n\n"
+        f"👤 Ник: {data['nickname']}\n"
+        f"🎂 Возраст: {data['age']}\n"
+        f"Пол: {data['gender']}\n"
+        f"Кого ищешь: {data['looking_for']}\n"
+        f"Город: {data.get('city') or 'Не указан'}\n"
+        f"Интересы: {data.get('interests') or 'Не указаны'}\n"
+        f"О себе: {data.get('bio') or 'Не указано'}\n\n"
+        "Теперь ты можешь пользоваться ANON!"
+    )
+
+    if os.path.isfile(avatar_path):
+        await message.answer_photo(
+            photo=FSInputFile(avatar_path),
+            caption=caption
+        )
+    else:
+        await message.answer(
+            "Аватар не найден.\n\n" + caption
+        )
+
+    await message.answer(
+        "Главное меню:",
+        reply_markup=get_main_menu(True)
+    )
+
+# МОЯ АНКЕТА
+
+
+@dp.callback_query(F.data == "my_profile")
+async def my_profile_handler(callback: CallbackQuery):
+
+    await callback.answer()
+
+    profile = get_profile(callback.from_user.id)
+
+    if not profile:
+        await callback.message.answer(
+            "Сначала необходимо заполнить анкету."
+        )
+        return
+
+    caption = (
+        f"👤 {profile['nickname']}\n"
+        f"🎂 {profile['age']}\n"
+        f"Пол: {profile['gender']}\n"
+        f"Город: {profile['city'] or 'Не указан'}\n"
+        f"Интересы: {profile['interests'] or 'Не указаны'}\n"
+        f"О себе: {profile['bio'] or 'Не указано'}"
+    )
+
+    avatar_path = os.path.join(
+        "avatars",
+        profile["avatar"]
+    )
+
+    if os.path.isfile(avatar_path):
+        await callback.message.answer_photo(
+            photo=FSInputFile(avatar_path),
+            caption=caption
+        )
+    else:
+        await callback.message.answer(
+            "Аватар не найден. Выбери новый в настройках.\n\n"
+            + caption
+        )
+
+
+
+# ПОИСК И НАСТРОЙКИ — ПОКА ЗАГЛУШКИ
+
+
+@dp.callback_query(F.data == "find_people")
+async def find_people_handler(callback: CallbackQuery):
+
+    await callback.answer()
+
+    profiles = get_matching_profiles(callback.from_user.id)
+
+    if not profiles:
+        await callback.message.answer(
+            "😔 Пока не удалось найти подходящих собеседников.\n\n"
+            "Попробуй заглянуть позже!"
+        )
+        return
+
+    profile = profiles[0]
+
+    text = (
+        f"👤 {profile['nickname']}\n"
+        f"Возраст: {profile['age']}\n"
+    )
+
+    if profile["city"]:
+        text += f"Город: {profile['city']}\n"
+
+    if profile["interests"]:
+        text += f"Интересы: {profile['interests']}\n"
+
+    if profile["bio"]:
+        text += f"\n{profile['bio']}"
+
+    avatar_path = os.path.join(
+        "avatars",
+        profile["avatar"]
+    )
+
+    if os.path.isfile(avatar_path):
+        await callback.message.answer_photo(
+            photo=FSInputFile(avatar_path),
+            caption=text
+        )
+    else:
+        await callback.message.answer(
+            "Аватар не найден.\n\n" + text
+        )
+
+
+
+@dp.callback_query(F.data == "settings")
+async def settings_handler(callback: CallbackQuery):
+
+    await callback.answer()
+
+    profile = get_profile(callback.from_user.id)
+
+    if not profile:
+        await callback.message.answer(
+            "Сначала необходимо заполнить анкету."
+        )
+        return
+
+    await callback.message.answer(
+        "⚙️ Настройки ANON:",
+        reply_markup=get_settings_menu(profile)
+    )
+
+@dp.callback_query(F.data == "back_menu")
+async def back_menu_handler(callback: CallbackQuery):
+    await callback.answer()
+
+    profile = get_profile(callback.from_user.id)
+
+    await callback.message.answer(
+        "Главное меню:",
+        reply_markup=get_main_menu(bool(profile))
+    )
+
+@dp.callback_query(F.data == "edit_profile")
+async def edit_profile_handler(
+    callback: CallbackQuery,
+    state: FSMContext
+):
+    await callback.answer()
+    await state.clear()
+
+    await callback.message.answer(
+        "✏️ Что ты хочешь изменить в анкете?",
+        reply_markup=get_edit_profile_menu()
+    )
+
+
+@dp.callback_query(F.data.startswith("edit:"))
+async def choose_edit_field_handler(
+    callback: CallbackQuery,
+    state: FSMContext
+):
+    field = callback.data.split(":")[1]
+
+    prompts = {
+        "nickname": "Введи новый никнейм:",
+        "age": "Введи новый возраст:",
+        "city": "Введи новый город:",
+        "interests": "Напиши новые интересы:",
+        "bio": "Напиши новое описание о себе:"
+    }
+
+    if field not in [
+        "nickname", "avatar", "age",
+        "gender", "city", "interests", "bio"
+    ]:
+        await callback.answer("Неизвестное поле", show_alert=True)
+        return
+
+    await state.clear()
+    await state.update_data(edit_field=field)
+
+    if field == "avatar":
+        await state.set_state(EditProfile.waiting_value)
+        await callback.message.answer(
+            "Выбери новый аватар:",
+            reply_markup=get_avatar_keyboard()
+        )
+
+    elif field == "gender":
+        await state.set_state(EditProfile.waiting_value)
+        await callback.message.answer(
+            "Выбери новый пол:",
+            reply_markup=get_gender_keyboard()
+        )
+
+    else:
+        await state.set_state(EditProfile.waiting_value)
+        await callback.message.answer(prompts[field])
+
+    await callback.answer()
+
+@dp.callback_query(F.data == "edit_search")
+async def edit_search_handler(callback: CallbackQuery):
+
+    await callback.answer()
+
+    await callback.message.answer(
+        "С кем ты хочешь знакомиться?",
+        reply_markup=get_looking_keyboard()
+    )
+
+@dp.callback_query(F.data == "toggle_notifications")
+async def toggle_notifications_handler(callback: CallbackQuery):
+    profile = get_profile(callback.from_user.id)
+
+    if not profile:
+        await callback.answer("Анкета не найдена!", show_alert=True)
+        return
+
+    new_status = 0 if profile["notifications"] else 1
+
+    update_profile(
+        callback.from_user.id,
+        notifications=new_status
+    )
+
+    profile = get_profile(callback.from_user.id)
+
+    await callback.answer(
+        "Уведомления включены!" if new_status else "Уведомления выключены!"
+    )
+
+    await callback.message.edit_reply_markup(
+        reply_markup=get_settings_menu(profile)
+    )
+
+# УДАЛЕНИЕ АНКЕТЫ
+
+@dp.callback_query(F.data == "delete_profile")
+async def delete_profile_handler(callback: CallbackQuery):
+    await callback.answer()
+
+    await callback.message.answer(
+        "⚠️ Ты действительно хочешь удалить свою анкету?\n\n"
+        "Это действие нельзя отменить.",
+        reply_markup=get_delete_confirmation_menu()
+    )
+
+
+@dp.callback_query(F.data == "confirm_delete")
+async def confirm_delete_handler(callback: CallbackQuery):
+    profile = get_profile(callback.from_user.id)
+
+    if not profile:
+        await callback.answer("Анкета уже удалена!", show_alert=True)
+        return
+
+    delete_profile(callback.from_user.id)
+
+    await callback.answer("Анкета удалена!")
+
+    await callback.message.answer(
+        "Твоя анкета удалена. 🗑\n\n"
+        "Если захочешь вернуться, можешь создать новую.",
+        reply_markup=get_main_menu(False)
+    )
+
+
+@dp.callback_query(F.data == "cancel_delete")
+async def cancel_delete_handler(callback: CallbackQuery):
+    await callback.answer("Удаление отменено.")
+
+    profile = get_profile(callback.from_user.id)
+
+    await callback.message.answer(
+        "Анкета сохранена.",
+        reply_markup=get_settings_menu(profile)
+    )
+
+@dp.callback_query(F.data.startswith("looking:"))
+async def update_search_handler(callback: CallbackQuery):
+
+    looking_for = callback.data.split(":")[1]
+
+    if looking_for not in ["male", "female"]:
+        await callback.answer(
+            "Выбери один из доступных вариантов.",
+            show_alert=True
+        )
+        return
+
+    update_profile(
+        callback.from_user.id,
+        looking_for=looking_for
+    )
+
+    await callback.answer("Настройки поиска обновлены!")
+
+    profile = get_profile(callback.from_user.id)
+
+    await callback.message.answer(
+        "Настройки поиска сохранены!",
+        reply_markup=get_settings_menu(profile)
+    )
+
+# СОХРАНЕНИЕ ИЗМЕНЕНИЙ ТЕКСТОВЫХ ПОЛЕЙ
+
+@dp.message(EditProfile.waiting_value)
+async def save_edited_text_handler(
+    message: Message,
+    state: FSMContext
+):
+    data = await state.get_data()
+    field = data.get("edit_field")
+
+    value = message.text.strip() if message.text else ""
+
+    if not value:
+        await message.answer("Отправь текстовое значение.")
+        return
+
+    if field == "nickname":
+        if len(value) < 2 or len(value) > 20:
+            await message.answer(
+                "Ник должен содержать от 2 до 20 символов."
+            )
+            return
+
+    elif field == "age":
+        try:
+            value = int(value)
+        except ValueError:
+            await message.answer("Возраст нужно указать числом.")
+            return
+
+        if value < 13 or value > 99:
+            await message.answer("Укажи возраст от 13 до 99 лет.")
+            return
+
+    elif field == "city" and len(value) > 50:
+        await message.answer("Название города слишком длинное.")
+        return
+
+    elif field == "interests" and len(value) > 200:
+        await message.answer("Интересы должны быть не длиннее 200 символов.")
+        return
+
+    elif field == "bio" and len(value) > 500:
+        await message.answer("Описание должно быть не длиннее 500 символов.")
+        return
+
+    if field not in [
+        "nickname", "age", "city", "interests", "bio"
+    ]:
+        await message.answer("Не удалось определить поле.")
+        return
+
+    update_profile(
+        message.from_user.id,
+        **{field: value}
+    )
+
+    await state.clear()
+
+    await message.answer(
+        "Изменения сохранены! ✅",
+        reply_markup=get_edit_profile_menu()
+    )
+
+# СОХРАНЕНИЕ ИЗМЕНЕНИЙ АВАТАРА И ПОЛА
+
+@dp.callback_query(
+    EditProfile.waiting_value,
+    F.data.startswith("avatar:")
+)
+async def save_edited_avatar_handler(
+    callback: CallbackQuery,
+    state: FSMContext
+):
+    avatar_key = callback.data.split(":")[1]
+    avatar = AVATARS.get(avatar_key)
+
+    if not avatar:
+        await callback.answer("Неизвестный аватар", show_alert=True)
+        return
+
+    update_profile(
+        callback.from_user.id,
+        avatar=avatar
+    )
+
+    await state.clear()
+    await callback.answer("Аватар обновлён!")
+
+    await callback.message.answer(
+        "Аватар успешно изменён! ✅",
+        reply_markup=get_edit_profile_menu()
+    )
+
+
+@dp.callback_query(
+    EditProfile.waiting_value,
+    F.data.startswith("gender:")
+)
+async def save_edited_gender_handler(
+    callback: CallbackQuery,
+    state: FSMContext
+):
+    gender = callback.data.split(":")[1]
+
+    if gender not in ["male", "female"]:
+        await callback.answer("Неизвестный вариант", show_alert=True)
+        return
+
+    update_profile(
+        callback.from_user.id,
+        gender=gender
+    )
+
+    await state.clear()
+    await callback.answer("Пол обновлён!")
+
+    await callback.message.answer(
+        "Пол успешно изменён! ✅",
+        reply_markup=get_edit_profile_menu()
+    )
+
+# ОТМЕНА РЕГИСТРАЦИИ
+
+@dp.message(Command("cancel"))
+async def cancel_handler(message: Message, state: FSMContext):
+
+    await state.clear()
+
+    profile = get_profile(message.from_user.id)
+
+    await message.answer(
+        "Регистрация отменена.",
+        reply_markup=get_main_menu(bool(profile))
+    )
+
+
+# ЗАПУСК
+
+async def main():
+
+    init_db()
+
+    print("ANON запущен!", flush=True)
+
+    await dp.start_polling(bot)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
