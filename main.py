@@ -1,6 +1,9 @@
 import asyncio
 import os
 
+from pathlib import Path
+from aiohttp import web
+
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart, Command
 from aiogram.fsm.state import State, StatesGroup
@@ -40,6 +43,41 @@ if not TOKEN:
 bot = Bot(token=TOKEN)
 dp = Dispatcher(storage=MemoryStorage())
 
+# WEB SERVER ДЛЯ MINI APP
+
+BASE_DIR = Path(__file__).resolve().parent
+WEBAPP_DIR = BASE_DIR / "webapp"
+
+async def index_handler(request):
+    return web.FileResponse(WEBAPP_DIR / "index.html")
+
+async def static_handler(request):
+    filename = request.match_info["filename"]
+    file_path = (WEBAPP_DIR / filename).resolve()
+
+    if WEBAPP_DIR.resolve() not in file_path.parents:
+        raise web.HTTPForbidden()
+
+    if not file_path.is_file():
+        raise web.HTTPNotFound()
+
+    return web.FileResponse(file_path)
+
+async def start_web_server():
+    app = web.Application()
+    app.router.add_get("/", index_handler)
+    app.router.add_get("/{filename}", static_handler)
+
+    runner = web.AppRunner(app)
+    await runner.setup()
+
+    port = int(os.getenv("PORT", 8080))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+
+    print(f"Web server started on port {port}", flush=True)
+
+    return runner
 
 # ЭТАПЫ РЕГИСТРАЦИИ
 
@@ -994,15 +1032,20 @@ async def cancel_handler(message: Message, state: FSMContext):
     )
 
 
+
 # ЗАПУСК
 
 async def main():
 
     init_db()
 
-    print("ANON запущен!", flush=True)
+    runner = await start_web_server()
 
-    await dp.start_polling(bot)
+    try:
+        print("ANON запущен!", flush=True)
+        await dp.start_polling(bot)
+    finally:
+        await runner.cleanup()
 
 
 if __name__ == "__main__":
