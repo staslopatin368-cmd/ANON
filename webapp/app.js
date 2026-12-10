@@ -103,7 +103,13 @@ document.getElementById("registrationForm").addEventListener("submit", async fun
 });
 
 document.getElementById("browseButton").addEventListener("click", () => {
-    tg.showAlert("Просмотр анкет скоро появится!");
+    document.getElementById("mainMenu").style.display = "none";
+    document.getElementById("browseScreen").style.display = "block";
+});
+
+document.getElementById("backToMenu").addEventListener("click", () => {
+    document.getElementById("browseScreen").style.display = "none";
+    document.getElementById("mainMenu").style.display = "block";
 });
 
 document.getElementById("profileButton").addEventListener("click", () => {

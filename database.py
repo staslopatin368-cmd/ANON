@@ -112,6 +112,7 @@ def delete_profile(user_id):
         )
 
 
+
 def get_matching_profiles(user_id):
     user = get_profile(user_id)
 
@@ -137,11 +138,25 @@ def get_matching_profiles(user_id):
             WHERE user_id != %s
               AND age BETWEEN %s AND %s
               AND gender = %s
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM likes
+                  WHERE from_user = %s
+                    AND to_user = profiles.user_id
+              )
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM profile_skips
+                  WHERE viewer_id = %s
+                    AND profile_id = profiles.user_id
+              )
         """, (
             user_id,
             min_age,
             max_age,
-            opposite_gender
+            opposite_gender,
+            user_id,
+            user_id
         )).fetchall()
 
         matching_profiles = []
@@ -171,6 +186,13 @@ def add_like(from_user, to_user):
             ON CONFLICT (from_user, to_user) DO NOTHING
         """, (from_user, to_user))
 
+def add_skip(viewer_id, profile_id):
+    with get_connection() as connection:
+        connection.execute("""
+            INSERT INTO profile_skips (viewer_id, profile_id)
+            VALUES (%s, %s)
+            ON CONFLICT (viewer_id, profile_id) DO NOTHING
+        """, (viewer_id, profile_id))
 
 def is_mutual_like(user1, user2):
     with get_connection() as connection:

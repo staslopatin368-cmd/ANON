@@ -192,3 +192,122 @@ h1 {
     transform: scale(0.98);
     opacity: 0.85;
 }
+
+
+.browse-screen {
+    display: none;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.browse-header {
+    margin-bottom: 25px;
+}
+
+.browse-header button {
+    display: block;
+    padding: 8px 14px;
+    border: 1px solid #39304f;
+    border-radius: 10px;
+    background: #211a30;
+    color: #c4b5fd;
+    cursor: pointer;
+}
+
+.browse-header h2 {
+    margin: 20px 0 6px;
+    font-size: 26px;
+}
+
+.browse-header p {
+    color: #a49ab8;
+    margin: 0;
+}
+
+.profile-card {
+    padding: 25px 20px;
+    border: 1px solid #49366d;
+    border-radius: 22px;
+    background: linear-gradient(145deg, #211a30, #171322);
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+}
+
+.profile-avatar {
+    width: 105px;
+    height: 105px;
+    margin: 0 auto 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #8b5cf6, #5b21b6);
+    font-size: 42px;
+    font-weight: 700;
+}
+
+.profile-card h3 {
+    margin: 0 0 7px;
+    font-size: 23px;
+}
+
+#cardCity {
+    color: #a49ab8;
+    margin-bottom: 25px;
+}
+
+.profile-info {
+    text-align: left;
+    padding: 18px;
+    border-radius: 15px;
+    background: #171322;
+}
+
+.profile-info h4 {
+    margin: 0 0 7px;
+    color: #a78bfa;
+}
+
+.profile-info p {
+    margin: 0 0 18px;
+    color: #e2dced;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.profile-info p:last-child {
+    margin-bottom: 0;
+}
+
+.card-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 22px;
+}
+
+.card-actions button {
+    flex: 1;
+    padding: 15px 10px;
+    border: none;
+    border-radius: 13px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#skipButton {
+    background: #393044;
+    color: white;
+}
+
+#likeButton {
+    background: #8b5cf6;
+    color: white;
+}
+
+#emptyProfiles {
+    margin-top: 35px;
+    color: #a49ab8;
+    line-height: 1.5;
+}

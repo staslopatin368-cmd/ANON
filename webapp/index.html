@@ -137,9 +137,41 @@
         <button id="settingsButton">Настройки</button>
     </div>
 </section>
+
+<section id="browseScreen" class="browse-screen">
+    <div class="browse-header">
+        <button id="backToMenu">← Назад</button>
+        <h2>Знакомства</h2>
+        <p>Узнай человека поближе</p>
+    </div>
+
+    <div id="profileCard" class="profile-card">
+        <div class="profile-avatar">A</div>
+
+        <h3 id="cardNickname">Имя, возраст</h3>
+        <p id="cardCity">Город</p>
+
+        <div class="profile-info">
+            <h4>Интересы</h4>
+            <p id="cardInterests">Интересы пользователя</p>
+
+            <h4>О себе</h4>
+            <p id="cardBio">Описание анкеты</p>
+        </div>
+
+        <div class="card-actions">
+            <button id="skipButton">Пропустить</button>
+            <button id="likeButton">♥ Лайк</button>
+        </div>
+    </div>
+
+    <p id="emptyProfiles" style="display:none;">
+        Пока анкет нет. Загляни позже!
+    </p>
+</section>
 </main>
 
-    <script src="app.js?v=5"></script>
+    <script src="app.js?v=6"></script>
 
 </body>
 </html>
