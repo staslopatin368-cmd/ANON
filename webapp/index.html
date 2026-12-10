@@ -14,6 +14,8 @@
 
     <main class="container">
 
+        <section id="welcome">
+
         <div class="logo">A</div>
 
         <h1>ANON</h1>
@@ -38,9 +40,93 @@
             ANON — знакомство начинается с личности
         </p>
 
-    </main>
+        </section>
+        <section class="registration" id="registration">
 
-    <script src="app.js?v=2"></script>
+    <h2>Создание анкеты</h2>
+
+    <p class="form-subtitle">
+        Расскажи немного о себе
+    </p>
+
+    <form id="registrationForm">
+
+        <div class="form-group">
+            <label for="nickname">Никнейм</label>
+            <input
+                type="text"
+                id="nickname"
+                maxlength="20"
+                placeholder="Как тебя называть?"
+                required
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="age">Возраст</label>
+            <input
+                type="number"
+                id="age"
+                min="12"
+                max="99"
+                placeholder="Сколько тебе лет?"
+                required
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="gender">Пол</label>
+            <select id="gender" required>
+                <option value="">Выбери пол</option>
+                <option value="male">Мужской</option>
+                <option value="female">Женский</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="city">Город</label>
+            <input
+                type="text"
+                id="city"
+                maxlength="50"
+                placeholder="Твой город"
+                required
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="interests">Интересы</label>
+            <input
+                type="text"
+                id="interests"
+                maxlength="200"
+                placeholder="Музыка, спорт, игры..."
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="bio">О себе</label>
+            <textarea
+                id="bio"
+                maxlength="300"
+                placeholder="Расскажи о себе..."
+            ></textarea>
+        </div>
+
+        <button type="submit" class="register-button">
+            Создать анкету
+        </button>
+
+    </form>
+
+    <button class="back-button" onclick="showWelcome()">
+        Назад
+    </button>
+
+</section>
+</main>
+
+    <script src="app.js?v=3"></script>
 
 </body>
 </html>

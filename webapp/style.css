@@ -77,3 +77,88 @@ h1 {
     color: #71717a;
     font-size: 12px;
 }
+
+
+/* Экран регистрации */
+
+.registration {
+    display: none;
+    width: 100%;
+    text-align: left;
+}
+
+.registration h2 {
+    font-size: 26px;
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+.registration .form-subtitle {
+    color: #a1a1aa;
+    text-align: center;
+    font-size: 14px;
+    margin-bottom: 28px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 9px;
+    font-size: 14px;
+    color: #d4d4d8;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 15px;
+    border-radius: 13px;
+    border: 1px solid #30303b;
+    background: #1c1c24;
+    color: white;
+    font-size: 16px;
+    outline: none;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    border-color: #9333ea;
+}
+
+.form-group textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+.form-group select {
+    color-scheme: dark;
+}
+
+.register-button {
+    width: 100%;
+    padding: 17px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #9333ea, #6366f1);
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.back-button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 12px;
+    border: 1px solid #30303b;
+    border-radius: 16px;
+    background: transparent;
+    color: #a1a1aa;
+    font-size: 15px;
+    cursor: pointer;
+}
