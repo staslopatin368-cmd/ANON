@@ -162,3 +162,33 @@ h1 {
     font-size: 15px;
     cursor: pointer;
 }
+
+.main-menu {
+    display: none;
+    width: 100%;
+    text-align: center;
+}
+
+.menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 30px;
+}
+
+.menu-buttons button {
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 14px;
+    background: #8b5cf6;
+    color: white;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.menu-buttons button:active {
+    transform: scale(0.98);
+    opacity: 0.85;
+}

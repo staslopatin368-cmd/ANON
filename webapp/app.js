@@ -33,11 +33,13 @@ async function startApp() {
         }
 
         if (result.has_profile) {
-            tg.showAlert("У тебя уже есть анкета!");
+            showMainMenu();
         } else {
             document.getElementById("welcome").style.display = "none";
             document.getElementById("registration").style.display = "block";
         }
+
+
 
     } catch (error) {
         console.error("Ошибка авторизации:", error);
@@ -48,6 +50,12 @@ async function startApp() {
 function showWelcome() {
     document.getElementById("registration").style.display = "none";
     document.getElementById("welcome").style.display = "block";
+}
+
+function showMainMenu() {
+    document.getElementById("welcome").style.display = "none";
+    document.getElementById("registration").style.display = "none";
+    document.getElementById("mainMenu").style.display = "block";
 }
 
 document.getElementById("registrationForm").addEventListener("submit", async function(event) {
@@ -83,9 +91,7 @@ document.getElementById("registrationForm").addEventListener("submit", async fun
         }
 
         tg.showAlert("Анкета успешно создана!");
-
-        document.getElementById("registration").style.display = "none";
-        document.getElementById("welcome").style.display = "block";
+        showMainMenu();
 
     } catch (error) {
         console.error("Ошибка регистрации:", error);
@@ -94,4 +100,20 @@ document.getElementById("registrationForm").addEventListener("submit", async fun
         button.disabled = false;
         button.textContent = "Создать анкету";
     }
+});
+
+document.getElementById("browseButton").addEventListener("click", () => {
+    tg.showAlert("Просмотр анкет скоро появится!");
+});
+
+document.getElementById("profileButton").addEventListener("click", () => {
+    tg.showAlert("Редактирование анкеты скоро появится!");
+});
+
+document.getElementById("likesButton").addEventListener("click", () => {
+    tg.showAlert("Лайки скоро появятся!");
+});
+
+document.getElementById("settingsButton").addEventListener("click", () => {
+    tg.showAlert("Настройки скоро появятся!");
 });
