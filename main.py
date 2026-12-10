@@ -256,11 +256,82 @@ async def register_handler(request):
 
     return web.json_response({"ok": True})
 
+
+async def browse_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+
+    if not isinstance(init_data, str) or not init_data:
+        return web.json_response(
+            {"ok": False, "error": "Missing initData"},
+            status=400
+        )
+
+    user = validate_telegram_data(init_data)
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid Telegram authorization"},
+            status=401
+        )
+
+    user_id = user["id"]
+
+    profile = await asyncio.to_thread(get_profile, user_id)
+
+    if not profile:
+        return web.json_response(
+            {"ok": False, "error": "Сначала создай анкету"},
+            status=403
+        )
+
+    try:
+        profiles = await asyncio.to_thread(
+            get_matching_profiles,
+            user_id
+        )
+
+        result = []
+
+        for item in profiles:
+            result.append({
+                "id": item["user_id"],
+                "nickname": item["nickname"],
+                "age": item["age"],
+                "city": item["city"],
+                "interests": item["interests"],
+                "bio": item["bio"],
+                "avatar": item["avatar"]
+            })
+
+        return web.json_response({
+            "ok": True,
+            "profiles": result
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка загрузки анкет")
+
+        return web.json_response(
+            {"ok": False, "error": "Не удалось загрузить анкеты"},
+            status=500
+        )
+
+
 async def start_web_server():
     app = web.Application()
     app.router.add_get("/", index_handler)
     app.router.add_post("/api/auth", auth_handler)
     app.router.add_post("/api/register", register_handler)
+    app.router.add_post("/api/browse", browse_handler)
     app.router.add_get("/{filename}", static_handler)
 
     runner = web.AppRunner(app)

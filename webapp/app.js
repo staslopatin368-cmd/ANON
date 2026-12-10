@@ -102,10 +102,69 @@ document.getElementById("registrationForm").addEventListener("submit", async fun
     }
 });
 
-document.getElementById("browseButton").addEventListener("click", () => {
+
+let availableProfiles = [];
+
+async function loadProfiles() {
+    const card = document.getElementById("profileCard");
+    const empty = document.getElementById("emptyProfiles");
+
+    card.style.display = "none";
+    empty.style.display = "none";
+
+    try {
+        const response = await fetch("/api/browse", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Ошибка загрузки анкет");
+        }
+
+        availableProfiles = result.profiles;
+
+        if (availableProfiles.length === 0) {
+            empty.style.display = "block";
+            return;
+        }
+
+        const profile = availableProfiles[0];
+
+        document.getElementById("cardNickname").textContent =
+            `${profile.nickname}, ${profile.age}`;
+
+        document.getElementById("cardCity").textContent =
+            profile.city;
+
+        document.getElementById("cardInterests").textContent =
+            profile.interests || "Не указаны";
+
+        document.getElementById("cardBio").textContent =
+            profile.bio || "Пока ничего не рассказал";
+
+        card.style.display = "block";
+
+    } catch (error) {
+        console.error("Ошибка загрузки анкет:", error);
+        tg.showAlert(error.message || "Не удалось загрузить анкеты");
+    }
+}
+
+document.getElementById("browseButton").addEventListener("click", async () => {
     document.getElementById("mainMenu").style.display = "none";
     document.getElementById("browseScreen").style.display = "block";
+
+    await loadProfiles();
 });
+
 
 document.getElementById("backToMenu").addEventListener("click", () => {
     document.getElementById("browseScreen").style.display = "none";
