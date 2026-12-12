@@ -36,6 +36,7 @@ from database import (
     delete_profile,
     get_matching_profiles,
     add_like,
+    add_skip,
     is_mutual_like
 )
 
@@ -624,6 +625,135 @@ async def browse_handler(request):
         )
 
 
+async def like_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    target_id = body.get("profile_id")
+
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    if isinstance(target_id, bool) or not isinstance(target_id, int):
+        return web.json_response(
+            {"ok": False, "error": "Некорректный ID анкеты"},
+            status=400
+        )
+
+    user_id = user["id"]
+
+    try:
+        current_profile = await asyncio.to_thread(get_profile, user_id)
+        target_profile = await asyncio.to_thread(get_profile, target_id)
+
+        if not current_profile or not target_profile:
+            return web.json_response(
+                {"ok": False, "error": "Анкета не найдена"},
+                status=404
+            )
+
+        matching_profiles = await asyncio.to_thread(
+            get_matching_profiles, user_id
+        )
+
+        if target_id not in [p["user_id"] for p in matching_profiles]:
+            return web.json_response(
+                {"ok": False, "error": "Эта анкета сейчас недоступна"},
+                status=403
+            )
+
+        await asyncio.to_thread(add_like, user_id, target_id)
+
+        mutual = await asyncio.to_thread(
+            is_mutual_like, user_id, target_id
+        )
+
+        return web.json_response({
+            "ok": True,
+            "mutual": mutual
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка отправки лайка")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось поставить лайк"},
+            status=500
+        )
+
+
+async def skip_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    target_id = body.get("profile_id")
+
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    if isinstance(target_id, bool) or not isinstance(target_id, int):
+        return web.json_response(
+            {"ok": False, "error": "Некорректный ID анкеты"},
+            status=400
+        )
+
+    user_id = user["id"]
+
+    try:
+        current_profile = await asyncio.to_thread(get_profile, user_id)
+        target_profile = await asyncio.to_thread(get_profile, target_id)
+
+        if not current_profile or not target_profile:
+            return web.json_response(
+                {"ok": False, "error": "Анкета не найдена"},
+                status=404
+            )
+
+        matching_profiles = await asyncio.to_thread(
+            get_matching_profiles, user_id
+        )
+
+        if target_id not in [p["user_id"] for p in matching_profiles]:
+            return web.json_response(
+                {"ok": False, "error": "Эта анкета сейчас недоступна"},
+                status=403
+            )
+
+        await asyncio.to_thread(add_skip, user_id, target_id)
+
+        return web.json_response({"ok": True})
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка пропуска анкеты")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось пропустить анкету"},
+            status=500
+        )
+
+
 async def start_web_server():
     app = web.Application()
     app.router.add_get("/", index_handler)
@@ -635,6 +765,8 @@ async def start_web_server():
     app.router.add_post("/api/delete-profile", delete_my_profile_api)
     app.router.add_post("/api/register", register_handler)
     app.router.add_post("/api/browse", browse_handler)
+    app.router.add_post("/api/like", like_handler)
+    app.router.add_post("/api/skip", skip_handler)
     app.router.add_get("/{filename}", static_handler)
     runner = web.AppRunner(app)
     await runner.setup()

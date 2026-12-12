@@ -105,12 +105,65 @@ document.getElementById("registrationForm").addEventListener("submit", async fun
 
 let availableProfiles = [];
 
+
+let currentProfileId = null;
+
+
+
+async function sendProfileAction(endpoint) {
+    if (!currentProfileId) {
+        tg.showAlert("Анкета не выбрана");
+        return;
+    }
+
+    const likeButton = document.getElementById("likeButton");
+    const skipButton = document.getElementById("skipButton");
+
+    likeButton.disabled = true;
+    skipButton.disabled = true;
+
+    try {
+        const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData,
+                profile_id: currentProfileId
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Не удалось выполнить действие");
+        }
+
+        if (result.mutual) {
+            tg.showAlert("💜 У вас взаимная симпатия!");
+        }
+
+        await loadProfiles();
+
+    } catch (error) {
+        console.error("Ошибка действия:", error);
+        tg.showAlert(error.message || "Произошла ошибка");
+    } finally {
+        likeButton.disabled = false;
+        skipButton.disabled = false;
+    }
+}
+
+
+
 async function loadProfiles() {
     const card = document.getElementById("profileCard");
     const empty = document.getElementById("emptyProfiles");
 
     card.style.display = "none";
     empty.style.display = "none";
+    currentProfileId = null;
 
     try {
         const response = await fetch("/api/browse", {
@@ -138,11 +191,13 @@ async function loadProfiles() {
 
         const profile = availableProfiles[0];
 
+        currentProfileId = profile.id;
+
         document.getElementById("cardNickname").textContent =
             `${profile.nickname}, ${profile.age}`;
 
         document.getElementById("cardCity").textContent =
-            profile.city;
+            profile.city || "Город не указан";
 
         document.getElementById("cardInterests").textContent =
             profile.interests || "Не указаны";
@@ -165,12 +220,18 @@ document.getElementById("browseButton").addEventListener("click", async () => {
     await loadProfiles();
 });
 
-
 document.getElementById("backToMenu").addEventListener("click", () => {
     document.getElementById("browseScreen").style.display = "none";
     document.getElementById("mainMenu").style.display = "block";
 });
 
+document.getElementById("likeButton").addEventListener("click", async () => {
+    await sendProfileAction("/api/like");
+});
+
+document.getElementById("skipButton").addEventListener("click", async () => {
+    await sendProfileAction("/api/skip");
+});
 
 async function loadMyProfile() {
     try {
@@ -393,7 +454,7 @@ deleteButton.addEventListener("click", () => {
 
 document.getElementById("cancelDeleteButton").addEventListener("click", () => {
     deleteConfirmation.style.display = "none";
-    deleteButton.style.display = "block";
+    deleteButton.style.display = "";
 });
 
 document.getElementById("confirmDeleteButton").addEventListener("click", async () => {
