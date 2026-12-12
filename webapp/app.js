@@ -239,9 +239,6 @@ document.getElementById("likesButton").addEventListener("click", () => {
     tg.showAlert("Лайки скоро появятся!");
 });
 
-document.getElementById("settingsButton").addEventListener("click", () => {
-    tg.showAlert("Настройки скоро появятся!");
-});
 
 document.getElementById("editMyProfileButton").addEventListener("click", () => {
     document.getElementById("myProfileScreen").style.display = "none";
@@ -296,5 +293,146 @@ document.getElementById("editProfileForm").addEventListener("submit", async (eve
     } finally {
         button.disabled = false;
         button.textContent = "Сохранить изменения";
+    }
+});
+
+
+async function loadSettings() {
+    const button = document.getElementById("toggleNotificationsButton");
+
+    button.disabled = true;
+    button.textContent = "Загрузка...";
+
+    try {
+        const response = await fetch("/api/settings", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Ошибка загрузки настроек");
+        }
+
+        button.dataset.enabled = String(result.notifications);
+        button.textContent = result.notifications
+            ? "🔔 Уведомления включены"
+            : "🔕 Уведомления выключены";
+
+    } catch (error) {
+        console.error("Ошибка настроек:", error);
+        tg.showAlert(error.message || "Не удалось загрузить настройки");
+    } finally {
+        button.disabled = false;
+    }
+}
+
+document.getElementById("settingsButton").addEventListener("click", async () => {
+    document.getElementById("mainMenu").style.display = "none";
+    document.getElementById("settingsScreen").style.display = "block";
+
+    await loadSettings();
+});
+
+document.getElementById("backFromSettings").addEventListener("click", () => {
+    document.getElementById("settingsScreen").style.display = "none";
+    document.getElementById("mainMenu").style.display = "block";
+});
+
+document.getElementById("toggleNotificationsButton").addEventListener("click", async () => {
+    const button = document.getElementById("toggleNotificationsButton");
+    const currentStatus = button.dataset.enabled === "true";
+
+    button.disabled = true;
+
+    try {
+        const response = await fetch("/api/toggle-notifications", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData,
+                enabled: !currentStatus
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Ошибка изменения настроек");
+        }
+
+        button.dataset.enabled = String(result.notifications);
+        button.textContent = result.notifications
+            ? "🔔 Уведомления включены"
+            : "🔕 Уведомления выключены";
+
+    } catch (error) {
+        console.error("Ошибка уведомлений:", error);
+        tg.showAlert(error.message || "Не удалось изменить настройки");
+    } finally {
+        button.disabled = false;
+    }
+});
+
+
+const deleteButton = document.getElementById("deleteProfileButton");
+const deleteConfirmation = document.getElementById("deleteConfirmation");
+
+deleteButton.addEventListener("click", () => {
+    deleteConfirmation.style.display = "block";
+    deleteButton.style.display = "none";
+});
+
+document.getElementById("cancelDeleteButton").addEventListener("click", () => {
+    deleteConfirmation.style.display = "none";
+    deleteButton.style.display = "block";
+});
+
+document.getElementById("confirmDeleteButton").addEventListener("click", async () => {
+    const button = document.getElementById("confirmDeleteButton");
+    button.disabled = true;
+    button.textContent = "Удаляем...";
+
+    try {
+        const response = await fetch("/api/delete-profile", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Ошибка удаления");
+        }
+
+        document.getElementById("settingsScreen").style.display = "none";
+        document.getElementById("myProfileScreen").style.display = "none";
+        document.getElementById("editProfileScreen").style.display = "none";
+        document.getElementById("mainMenu").style.display = "none";
+        document.getElementById("deleteConfirmation").style.display = "none";
+        document.getElementById("welcome").style.display = "block";
+        document.getElementById("registrationForm").reset();
+
+        tg.showAlert("Анкета успешно удалена!");
+
+    } catch (error) {
+        console.error("Ошибка удаления:", error);
+        tg.showAlert(error.message || "Не удалось удалить анкету");
+    } finally {
+        button.disabled = false;
+        button.textContent = "Да, удалить";
     }
 });

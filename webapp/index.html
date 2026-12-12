@@ -231,9 +231,42 @@
 
     <button id="cancelEditProfile">Отмена</button>
 </section>
+
+<section id="settingsScreen" class="settings-screen" style="display: none;">
+    <h2>Настройки</h2>
+
+    <div class="settings-card">
+        <h3>Уведомления</h3>
+        <p>Получать уведомления от ANON</p>
+        <button id="toggleNotificationsButton">
+            Загрузка...
+        </button>
+    </div>
+
+    <div class="settings-card danger-card">
+        <h3>Удаление анкеты</h3>
+        <p>Удалить профиль и связанные с ним данные. Это действие нельзя отменить.</p>
+        <button id="deleteProfileButton">
+            Удалить анкету
+        </button>
+    </div>
+
+    <div id="deleteConfirmation" style="display: none;">
+    <p>Ты действительно хочешь удалить анкету?</p>
+    <p>Все данные анкеты будут удалены. Это действие нельзя отменить.</p>
+
+    <button id="confirmDeleteButton">Да, удалить</button>
+    <button id="cancelDeleteButton">Отмена</button>
+</div>
+
+
+    <button id="backFromSettings">
+        Назад
+    </button>
+</section>
 </main>
 
-    <script src="app.js?v=8"></script>
+    <script src="app.js?v=9"></script>
 
 </body>
 </html>

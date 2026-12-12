@@ -317,6 +317,143 @@ async def update_my_profile_api(request):
         )
 
 
+async def get_settings_api(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    try:
+        profile = await asyncio.to_thread(get_profile, user["id"])
+
+        if not profile:
+            return web.json_response(
+                {"ok": False, "error": "Анкета не найдена"},
+                status=404
+            )
+
+        return web.json_response({
+            "ok": True,
+            "notifications": bool(profile["notifications"])
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка загрузки настроек")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось загрузить настройки"},
+            status=500
+        )
+
+
+async def toggle_notifications_api(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    enabled = body.get("enabled")
+
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    if not isinstance(enabled, bool):
+        return web.json_response(
+            {"ok": False, "error": "Некорректное значение"},
+            status=400
+        )
+
+    try:
+        profile = await asyncio.to_thread(get_profile, user["id"])
+
+        if not profile:
+            return web.json_response(
+                {"ok": False, "error": "Анкета не найдена"},
+                status=404
+            )
+
+        await asyncio.to_thread(
+            update_profile,
+            user["id"],
+            notifications=int(enabled)
+        )
+
+        return web.json_response({
+            "ok": True,
+            "notifications": enabled
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка изменения уведомлений")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось изменить настройки"},
+            status=500
+        )
+
+
+async def delete_my_profile_api(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    try:
+        profile = await asyncio.to_thread(get_profile, user["id"])
+
+        if not profile:
+            return web.json_response(
+                {"ok": False, "error": "Анкета не найдена"},
+                status=404
+            )
+
+        await asyncio.to_thread(delete_profile, user["id"])
+
+        return web.json_response({"ok": True})
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка удаления анкеты")
+
+        return web.json_response(
+            {"ok": False, "error": "Не удалось удалить анкету"},
+            status=500
+        )
+
+
 async def register_handler(request):
     try:
         body = await request.json()
@@ -493,10 +630,12 @@ async def start_web_server():
     app.router.add_post("/api/auth", auth_handler)
     app.router.add_post("/api/my-profile", my_profile_api)
     app.router.add_post("/api/update-profile", update_my_profile_api)
+    app.router.add_post("/api/settings", get_settings_api)
+    app.router.add_post("/api/toggle-notifications", toggle_notifications_api)
+    app.router.add_post("/api/delete-profile", delete_my_profile_api)
     app.router.add_post("/api/register", register_handler)
     app.router.add_post("/api/browse", browse_handler)
     app.router.add_get("/{filename}", static_handler)
-    
     runner = web.AppRunner(app)
     await runner.setup()
 
