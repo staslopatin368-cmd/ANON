@@ -191,6 +191,12 @@ async function loadMyProfile() {
         }
 
         const profile = result.profile;
+        document.getElementById("editNickname").value = profile.nickname || "";
+        document.getElementById("editAge").value = profile.age || "";
+        document.getElementById("editGender").value = profile.gender || "male";
+        document.getElementById("editCity").value = profile.city || "";
+        document.getElementById("editInterests").value = profile.interests || "";
+        document.getElementById("editBio").value = profile.bio || "";
 
         document.getElementById("myNickname").textContent =
             profile.nickname;
@@ -235,4 +241,60 @@ document.getElementById("likesButton").addEventListener("click", () => {
 
 document.getElementById("settingsButton").addEventListener("click", () => {
     tg.showAlert("Настройки скоро появятся!");
+});
+
+document.getElementById("editMyProfileButton").addEventListener("click", () => {
+    document.getElementById("myProfileScreen").style.display = "none";
+    document.getElementById("editProfileScreen").style.display = "block";
+});
+
+document.getElementById("cancelEditProfile").addEventListener("click", () => {
+    document.getElementById("editProfileScreen").style.display = "none";
+    document.getElementById("myProfileScreen").style.display = "block";
+});
+
+document.getElementById("editProfileForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const button = document.getElementById("saveProfileButton");
+    button.disabled = true;
+    button.textContent = "Сохраняем...";
+
+    const profile = {
+        initData: tg.initData,
+        nickname: document.getElementById("editNickname").value.trim(),
+        age: Number(document.getElementById("editAge").value),
+        gender: document.getElementById("editGender").value,
+        city: document.getElementById("editCity").value.trim(),
+        interests: document.getElementById("editInterests").value.trim(),
+        bio: document.getElementById("editBio").value.trim()
+    };
+
+    try {
+        const response = await fetch("/api/update-profile", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(profile)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Ошибка сохранения");
+        }
+
+        await loadMyProfile();
+
+        document.getElementById("editProfileScreen").style.display = "none";
+        document.getElementById("myProfileScreen").style.display = "block";
+
+        tg.showAlert("Анкета успешно обновлена!");
+
+    } catch (error) {
+        console.error("Ошибка обновления:", error);
+        tg.showAlert(error.message || "Не удалось сохранить изменения");
+    } finally {
+        button.disabled = false;
+        button.textContent = "Сохранить изменения";
+    }
 });

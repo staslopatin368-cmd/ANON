@@ -217,6 +217,106 @@ async def my_profile_api(request):
         )
 
 
+async def update_my_profile_api(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+
+    if not isinstance(init_data, str) or not init_data:
+        return web.json_response(
+            {"ok": False, "error": "Missing initData"},
+            status=400
+        )
+
+    user = validate_telegram_data(init_data)
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    nickname = body.get("nickname")
+    age = body.get("age")
+    gender = body.get("gender")
+    city = body.get("city", "")
+    interests = body.get("interests", "")
+    bio = body.get("bio", "")
+
+    if not isinstance(nickname, str) or not 2 <= len(nickname.strip()) <= 20:
+        return web.json_response(
+            {"ok": False, "error": "Никнейм должен содержать 2–20 символов"},
+            status=400
+        )
+
+    if isinstance(age, bool) or not isinstance(age, int) or not 13 <= age <= 99:
+        return web.json_response(
+            {"ok": False, "error": "Возраст должен быть от 13 до 99 лет"},
+            status=400
+        )
+
+    if gender not in ("male", "female"):
+        return web.json_response(
+            {"ok": False, "error": "Некорректный пол"},
+            status=400
+        )
+
+    if not isinstance(city, str) or len(city.strip()) > 50:
+        return web.json_response(
+            {"ok": False, "error": "Некорректный город"},
+            status=400
+        )
+
+    if not isinstance(interests, str) or len(interests.strip()) > 200:
+        return web.json_response(
+            {"ok": False, "error": "Некорректные интересы"},
+            status=400
+        )
+
+    if not isinstance(bio, str) or len(bio.strip()) > 300:
+        return web.json_response(
+            {"ok": False, "error": "Некорректное описание"},
+            status=400
+        )
+
+    try:
+        profile = await asyncio.to_thread(get_profile, user["id"])
+
+        if not profile:
+            return web.json_response(
+                {"ok": False, "error": "Анкета не найдена"},
+                status=404
+            )
+
+        await asyncio.to_thread(
+            update_profile,
+            user["id"],
+            nickname=nickname.strip(),
+            age=age,
+            gender=gender,
+            city=city.strip() or None,
+            interests=interests.strip() or None,
+            bio=bio.strip() or None
+        )
+
+        return web.json_response({"ok": True})
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка обновления анкеты")
+
+        return web.json_response(
+            {"ok": False, "error": "Не удалось сохранить изменения"},
+            status=500
+        )
+
+
 async def register_handler(request):
     try:
         body = await request.json()
@@ -392,10 +492,11 @@ async def start_web_server():
     app.router.add_get("/", index_handler)
     app.router.add_post("/api/auth", auth_handler)
     app.router.add_post("/api/my-profile", my_profile_api)
+    app.router.add_post("/api/update-profile", update_my_profile_api)
     app.router.add_post("/api/register", register_handler)
     app.router.add_post("/api/browse", browse_handler)
     app.router.add_get("/{filename}", static_handler)
-
+    
     runner = web.AppRunner(app)
     await runner.setup()
 

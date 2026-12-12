@@ -185,9 +185,55 @@
     <button id="editMyProfileButton">Изменить анкету</button>
     <button id="backFromProfile">Назад</button>
 </section>
+
+<section id="editProfileScreen" style="display: none;">
+    <h2>Редактирование анкеты</h2>
+
+    <form id="editProfileForm">
+
+        <div class="form-group">
+            <label for="editNickname">Никнейм</label>
+            <input type="text" id="editNickname" maxlength="20" required>
+        </div>
+
+        <div class="form-group">
+            <label for="editAge">Возраст</label>
+            <input type="number" id="editAge" min="13" max="99" required>
+        </div>
+
+        <div class="form-group">
+            <label for="editGender">Пол</label>
+            <select id="editGender" required>
+                <option value="male">Мужской</option>
+                <option value="female">Женский</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="editCity">Город</label>
+            <input type="text" id="editCity" maxlength="50">
+        </div>
+
+        <div class="form-group">
+            <label for="editInterests">Интересы</label>
+            <textarea id="editInterests" maxlength="200"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="editBio">О себе</label>
+            <textarea id="editBio" maxlength="300"></textarea>
+        </div>
+
+        <button type="submit" id="saveProfileButton">
+            Сохранить изменения
+        </button>
+    </form>
+
+    <button id="cancelEditProfile">Отмена</button>
+</section>
 </main>
 
-    <script src="app.js?v=7"></script>
+    <script src="app.js?v=8"></script>
 
 </body>
 </html>
