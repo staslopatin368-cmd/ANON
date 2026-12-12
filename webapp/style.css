@@ -391,3 +391,110 @@ h1 {
     background: rgba(255, 255, 255, 0.1);
     color: white;
 }
+
+
+/* НАСТРОЙКИ */
+
+.settings-screen {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    text-align: center;
+    animation: fadeIn 0.25s ease;
+}
+
+.settings-screen h2 {
+    font-size: 26px;
+    margin-bottom: 25px;
+}
+
+.settings-card {
+    padding: 20px;
+    margin-bottom: 16px;
+    background: #1c1c24;
+    border: 1px solid #30303b;
+    border-radius: 18px;
+    text-align: left;
+}
+
+.settings-card h3 {
+    font-size: 17px;
+    margin-bottom: 8px;
+}
+
+.settings-card p {
+    color: #a1a1aa;
+    font-size: 14px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+.settings-card button,
+#deleteConfirmation button,
+#backFromSettings {
+    display: block;
+    width: 100%;
+    min-height: 50px;
+    padding: 14px 18px;
+    border: none;
+    border-radius: 13px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#toggleNotificationsButton {
+    background: #352653;
+    color: #c4b5fd;
+    border: 1px solid #6d4bb1;
+}
+
+#deleteProfileButton {
+    background: #451f29;
+    color: #fca5a5;
+    border: 1px solid #9f3549;
+}
+
+#deleteConfirmation {
+    padding: 20px;
+    margin-bottom: 16px;
+    background: #291b22;
+    border: 1px solid #713344;
+    border-radius: 18px;
+    text-align: left;
+}
+
+#deleteConfirmation p {
+    color: #fca5a5;
+    font-size: 14px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+}
+
+#confirmDeleteButton {
+    background: #dc3545;
+    color: white;
+    margin-top: 16px;
+}
+
+#cancelDeleteButton {
+    background: #393044;
+    color: white;
+    margin-top: 10px;
+}
+
+#backFromSettings {
+    margin-top: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+}
+
+.settings-screen button:active {
+    transform: scale(0.98);
+    opacity: 0.85;
+}
+
+.settings-screen button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
