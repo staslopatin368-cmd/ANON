@@ -311,3 +311,57 @@ h1 {
     color: #a49ab8;
     line-height: 1.5;
 }
+
+
+/* МОЯ АНКЕТА */
+
+.profile-screen {
+    width: 100%;
+    text-align: center;
+    animation: fadeIn 0.25s ease;
+}
+
+.my-profile-card {
+    margin: 24px 0;
+    padding: 24px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    text-align: left;
+}
+
+.my-profile-card h3 {
+    margin-bottom: 20px;
+    font-size: 24px;
+    color: #ffffff;
+}
+
+.my-profile-card p {
+    margin: 12px 0;
+    color: #d1d5db;
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#editMyProfileButton,
+#backFromProfile {
+    width: 100%;
+    padding: 15px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#editMyProfileButton {
+    background: #8b5cf6;
+    color: white;
+}
+
+#backFromProfile {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+}

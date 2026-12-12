@@ -171,9 +171,63 @@ document.getElementById("backToMenu").addEventListener("click", () => {
     document.getElementById("mainMenu").style.display = "block";
 });
 
-document.getElementById("profileButton").addEventListener("click", () => {
-    tg.showAlert("Редактирование анкеты скоро появится!");
+
+async function loadMyProfile() {
+    try {
+        const response = await fetch("/api/my-profile", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Ошибка загрузки анкеты");
+        }
+
+        const profile = result.profile;
+
+        document.getElementById("myNickname").textContent =
+            profile.nickname;
+
+        document.getElementById("myAge").textContent =
+            `Возраст: ${profile.age}`;
+
+        document.getElementById("myGender").textContent =
+            `Пол: ${profile.gender === "male" ? "Мужской" : "Женский"}`;
+
+        document.getElementById("myCity").textContent =
+            `Город: ${profile.city || "Не указан"}`;
+
+        document.getElementById("myInterests").textContent =
+            `Интересы: ${profile.interests || "Не указаны"}`;
+
+        document.getElementById("myBio").textContent =
+            `О себе: ${profile.bio || "Не указано"}`;
+
+    } catch (error) {
+        console.error("Ошибка загрузки анкеты:", error);
+        tg.showAlert(error.message || "Не удалось загрузить анкету");
+    }
+}
+
+document.getElementById("profileButton").addEventListener("click", async () => {
+    document.getElementById("mainMenu").style.display = "none";
+    document.getElementById("myProfileScreen").style.display = "block";
+
+    await loadMyProfile();
 });
+
+document.getElementById("backFromProfile").addEventListener("click", () => {
+    document.getElementById("myProfileScreen").style.display = "none";
+    document.getElementById("mainMenu").style.display = "block";
+});
+
 
 document.getElementById("likesButton").addEventListener("click", () => {
     tg.showAlert("Лайки скоро появятся!");

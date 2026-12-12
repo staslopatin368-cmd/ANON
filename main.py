@@ -156,6 +156,67 @@ async def auth_handler(request):
         "has_profile": profile is not None
     })
 
+
+async def my_profile_api(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+
+    if not isinstance(init_data, str) or not init_data:
+        return web.json_response(
+            {"ok": False, "error": "Missing initData"},
+            status=400
+        )
+
+    user = validate_telegram_data(init_data)
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    try:
+        profile = await asyncio.to_thread(
+            get_profile,
+            user["id"]
+        )
+
+        if not profile:
+            return web.json_response(
+                {"ok": False, "error": "Анкета не найдена"},
+                status=404
+            )
+
+        return web.json_response({
+            "ok": True,
+            "profile": {
+                "nickname": profile["nickname"],
+                "avatar": profile["avatar"],
+                "age": profile["age"],
+                "gender": profile["gender"],
+                "city": profile["city"],
+                "interests": profile["interests"],
+                "bio": profile["bio"]
+            }
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка загрузки своей анкеты")
+
+        return web.json_response(
+            {"ok": False, "error": "Не удалось загрузить анкету"},
+            status=500
+        )
+
+
 async def register_handler(request):
     try:
         body = await request.json()
@@ -330,6 +391,7 @@ async def start_web_server():
     app = web.Application()
     app.router.add_get("/", index_handler)
     app.router.add_post("/api/auth", auth_handler)
+    app.router.add_post("/api/my-profile", my_profile_api)
     app.router.add_post("/api/register", register_handler)
     app.router.add_post("/api/browse", browse_handler)
     app.router.add_get("/{filename}", static_handler)
