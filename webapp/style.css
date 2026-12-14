@@ -234,6 +234,28 @@ h1 {
     box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
 }
 
+#incomingLikesList {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+#incomingLikesList .profile-card {
+    padding: 20px;
+    text-align: left;
+}
+
+#emptyLikes {
+    margin-top: 25px;
+    color: #aaa;
+    text-align: center;
+}
+
+#backFromLikes {
+    margin-top: 20px;
+}
+
 .profile-avatar {
     width: 105px;
     height: 105px;

@@ -283,6 +283,114 @@ async function loadMyProfile() {
     }
 }
 
+async function loadIncomingLikes() {
+    const list = document.getElementById("incomingLikesList");
+    const empty = document.getElementById("emptyLikes");
+
+    list.textContent = "Загрузка лайков...";
+    empty.style.display = "none";
+
+    try {
+        const response = await fetch("/api/incoming-likes", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Ошибка загрузки лайков");
+        }
+
+        list.replaceChildren();
+
+        if (!result.likes || result.likes.length === 0) {
+            empty.style.display = "block";
+            return;
+        }
+
+        result.likes.forEach(profile => {
+            const card = document.createElement("div");
+            card.className = "profile-card";
+
+            const nickname = document.createElement("h3");
+            nickname.textContent = `${profile.nickname}, ${profile.age}`;
+
+            const city = document.createElement("p");
+            city.textContent = `Город: ${profile.city || "Не указан"}`;
+
+            const interests = document.createElement("p");
+            interests.textContent =
+                `Интересы: ${profile.interests || "Не указаны"}`;
+
+            const bio = document.createElement("p");
+            bio.textContent =
+                `О себе: ${profile.bio || "Не указано"}`;
+
+            const replyButton = document.createElement("button");
+            replyButton.textContent = "♥ Ответить лайком";
+
+            replyButton.addEventListener("click", async () => {
+                replyButton.disabled = true;
+
+                try {
+                    const likeResponse = await fetch("/api/like", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            initData: tg.initData,
+                            profile_id: profile.id
+                        })
+                    });
+
+                    const likeResult = await likeResponse.json();
+
+                    if (!likeResponse.ok) {
+                        throw new Error(
+                            likeResult.error || "Не удалось ответить"
+                        );
+                    }
+
+                    if (likeResult.mutual) {
+                        tg.showAlert("💜 У вас взаимная симпатия!");
+                    } else {
+                        tg.showAlert("Лайк отправлен!");
+                    }
+
+                    await loadIncomingLikes();
+
+                } catch (error) {
+                    console.error("Ошибка ответного лайка:", error);
+                    tg.showAlert(error.message);
+                    replyButton.disabled = false;
+                }
+            });
+
+            card.append(
+                nickname,
+                city,
+                interests,
+                bio,
+                replyButton
+            );
+
+            list.appendChild(card);
+        });
+
+    } catch (error) {
+        console.error("Ошибка загрузки лайков:", error);
+        list.textContent = "Не удалось загрузить лайки.";
+        tg.showAlert(error.message || "Ошибка загрузки лайков");
+    }
+}
+
 document.getElementById("profileButton").addEventListener("click", async () => {
     document.getElementById("mainMenu").style.display = "none";
     document.getElementById("myProfileScreen").style.display = "block";
@@ -297,9 +405,16 @@ document.getElementById("backFromProfile").addEventListener("click", () => {
 
 
 document.getElementById("likesButton").addEventListener("click", () => {
-    tg.showAlert("Лайки скоро появятся!");
+    document.getElementById("mainMenu").style.display = "none";
+    document.getElementById("likesScreen").style.display = "block";
+
+    loadIncomingLikes();
 });
 
+document.getElementById("backFromLikes").addEventListener("click", () => {
+    document.getElementById("likesScreen").style.display = "none";
+    document.getElementById("mainMenu").style.display = "block";
+});
 
 document.getElementById("editMyProfileButton").addEventListener("click", () => {
     document.getElementById("myProfileScreen").style.display = "none";

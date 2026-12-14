@@ -202,3 +202,24 @@ def is_mutual_like(user1, user2):
         """, (user2, user1)).fetchone()
 
         return result is not None
+
+def get_incoming_likes(user_id):
+    with get_connection() as connection:
+        likes = connection.execute("""
+            SELECT
+                profiles.user_id,
+                profiles.nickname,
+                profiles.avatar,
+                profiles.age,
+                profiles.city,
+                profiles.interests,
+                profiles.bio
+            FROM likes
+            JOIN profiles
+                ON profiles.user_id = likes.from_user
+            WHERE likes.to_user = %s
+            ORDER BY profiles.nickname
+        """, (user_id,)).fetchall()
+
+        return [dict(like) for like in likes]
+        

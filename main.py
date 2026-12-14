@@ -37,7 +37,8 @@ from database import (
     get_matching_profiles,
     add_like,
     add_skip,
-    is_mutual_like
+    is_mutual_like,
+    get_incoming_likes
 )
 
 
@@ -753,11 +754,77 @@ async def skip_handler(request):
             status=500
         )
 
+async def incoming_likes_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+
+    user = (
+        validate_telegram_data(init_data)
+        if isinstance(init_data, str)
+        else None
+    )
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    user_id = user["id"]
+
+    try:
+        profile = await asyncio.to_thread(get_profile, user_id)
+
+        if not profile:
+            return web.json_response(
+                {"ok": False, "error": "Анкета не найдена"},
+                status=404
+            )
+
+        likes = await asyncio.to_thread(
+            get_incoming_likes,
+            user_id
+        )
+
+        result = [
+            {
+                "id": item["user_id"],
+                "nickname": item["nickname"],
+                "avatar": item["avatar"],
+                "age": item["age"],
+                "city": item["city"],
+                "interests": item["interests"],
+                "bio": item["bio"]
+            }
+            for item in likes
+        ]
+
+        return web.json_response({
+            "ok": True,
+            "likes": result
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка загрузки входящих лайков")
+
+        return web.json_response(
+            {"ok": False, "error": "Не удалось загрузить лайки"},
+            status=500
+        )
 
 async def start_web_server():
     app = web.Application()
     app.router.add_get("/", index_handler)
     app.router.add_post("/api/auth", auth_handler)
+    app.router.add_post("/api/incoming-likes", incoming_likes_handler)
     app.router.add_post("/api/my-profile", my_profile_api)
     app.router.add_post("/api/update-profile", update_my_profile_api)
     app.router.add_post("/api/settings", get_settings_api)
