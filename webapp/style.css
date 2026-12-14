@@ -253,7 +253,38 @@ h1 {
 }
 
 #backFromLikes {
-    margin-top: 20px;
+    display: block;
+    width: 100%;
+    min-height: 58px;
+    margin-top: 24px;
+    padding: 17px 20px;
+    border: 1px solid #49366d;
+    border-radius: 15px;
+    background: #211a30;
+    color: #c4b5fd;
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#incomingLikesList button {
+    width: 100%;
+    min-height: 58px;
+    margin-top: 18px;
+    padding: 17px 20px;
+    border: none;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #9333ea, #6366f1);
+    color: white;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#incomingLikesList button:active,
+#backFromLikes:active {
+    transform: scale(0.98);
+    opacity: 0.85;
 }
 
 .profile-avatar {

@@ -218,8 +218,13 @@ def get_incoming_likes(user_id):
             JOIN profiles
                 ON profiles.user_id = likes.from_user
             WHERE likes.to_user = %s
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM likes AS mutual
+                  WHERE mutual.from_user = likes.to_user
+                    AND mutual.to_user = likes.from_user
+              )
             ORDER BY profiles.nickname
         """, (user_id,)).fetchall()
 
         return [dict(like) for like in likes]
-        

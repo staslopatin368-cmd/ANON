@@ -2,6 +2,8 @@ const tg = window.Telegram?.WebApp;
 
 const isTelegram = Boolean(tg && tg.initData);
 
+let selectedIncomingProfileId = null;
+
 if (isTelegram) {
     tg.ready();
     tg.expand();
@@ -324,63 +326,29 @@ async function loadIncomingLikes() {
             const city = document.createElement("p");
             city.textContent = `Город: ${profile.city || "Не указан"}`;
 
-            const interests = document.createElement("p");
-            interests.textContent =
-                `Интересы: ${profile.interests || "Не указаны"}`;
+            const viewButton = document.createElement("button");
+            viewButton.textContent = "Посмотреть анкету";
 
-            const bio = document.createElement("p");
-            bio.textContent =
-                `О себе: ${profile.bio || "Не указано"}`;
+            viewButton.addEventListener("click", () => {
+                selectedIncomingProfileId = profile.id;
 
-            const replyButton = document.createElement("button");
-            replyButton.textContent = "♥ Ответить лайком";
+                document.getElementById("incomingProfileNickname").textContent =
+                    `${profile.nickname}, ${profile.age}`;
 
-            replyButton.addEventListener("click", async () => {
-                replyButton.disabled = true;
+                document.getElementById("incomingProfileCity").textContent =
+                    `Город: ${profile.city || "Не указан"}`;
 
-                try {
-                    const likeResponse = await fetch("/api/like", {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify({
-                            initData: tg.initData,
-                            profile_id: profile.id
-                        })
-                    });
+                document.getElementById("incomingProfileInterests").textContent =
+                    `Интересы: ${profile.interests || "Не указаны"}`;
 
-                    const likeResult = await likeResponse.json();
+                document.getElementById("incomingProfileBio").textContent =
+                    `О себе: ${profile.bio || "Не указано"}`;
 
-                    if (!likeResponse.ok) {
-                        throw new Error(
-                            likeResult.error || "Не удалось ответить"
-                        );
-                    }
-
-                    if (likeResult.mutual) {
-                        tg.showAlert("💜 У вас взаимная симпатия!");
-                    } else {
-                        tg.showAlert("Лайк отправлен!");
-                    }
-
-                    await loadIncomingLikes();
-
-                } catch (error) {
-                    console.error("Ошибка ответного лайка:", error);
-                    tg.showAlert(error.message);
-                    replyButton.disabled = false;
-                }
+                document.getElementById("likesScreen").style.display = "none";
+                document.getElementById("incomingProfileScreen").style.display = "block";
             });
 
-            card.append(
-                nickname,
-                city,
-                interests,
-                bio,
-                replyButton
-            );
-
+            card.append(nickname, city, viewButton);
             list.appendChild(card);
         });
 
@@ -414,6 +382,11 @@ document.getElementById("likesButton").addEventListener("click", () => {
 document.getElementById("backFromLikes").addEventListener("click", () => {
     document.getElementById("likesScreen").style.display = "none";
     document.getElementById("mainMenu").style.display = "block";
+});
+
+document.getElementById("backFromIncomingProfile").addEventListener("click", () => {
+    document.getElementById("incomingProfileScreen").style.display = "none";
+    document.getElementById("likesScreen").style.display = "block";
 });
 
 document.getElementById("editMyProfileButton").addEventListener("click", () => {
