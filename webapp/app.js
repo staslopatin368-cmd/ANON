@@ -157,7 +157,61 @@ async function sendProfileAction(endpoint) {
     }
 }
 
+async function sendIncomingProfileAction(endpoint) {
+    if (!selectedIncomingProfileId) {
+        tg.showAlert("Анкета не выбрана");
+        return;
+    }
 
+    const likeButton = document.getElementById("replyIncomingLikeButton");
+    const skipButton = document.getElementById("skipIncomingLikeButton");
+
+    likeButton.disabled = true;
+    skipButton.disabled = true;
+
+    try {
+        const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData,
+                profile_id: selectedIncomingProfileId
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Не удалось выполнить действие");
+        }
+
+        if (endpoint === "/api/like") {
+            tg.showAlert(
+                result.mutual
+                    ? "💜 У вас взаимная симпатия!"
+                    : "Лайк отправлен!"
+            );
+        } else {
+            tg.showAlert("Анкета пропущена");
+        }
+
+        selectedIncomingProfileId = null;
+
+        document.getElementById("incomingProfileScreen").style.display = "none";
+        document.getElementById("likesScreen").style.display = "block";
+
+        await loadIncomingLikes();
+
+    } catch (error) {
+        console.error("Ошибка действия с входящим лайком:", error);
+        tg.showAlert(error.message || "Произошла ошибка");
+    } finally {
+        likeButton.disabled = false;
+        skipButton.disabled = false;
+    }
+}
 
 async function loadProfiles() {
     const card = document.getElementById("profileCard");
@@ -387,6 +441,14 @@ document.getElementById("backFromLikes").addEventListener("click", () => {
 document.getElementById("backFromIncomingProfile").addEventListener("click", () => {
     document.getElementById("incomingProfileScreen").style.display = "none";
     document.getElementById("likesScreen").style.display = "block";
+});
+
+document.getElementById("replyIncomingLikeButton").addEventListener("click", async () => {
+    await sendIncomingProfileAction("/api/like");
+});
+
+document.getElementById("skipIncomingLikeButton").addEventListener("click", async () => {
+    await sendIncomingProfileAction("/api/skip");
 });
 
 document.getElementById("editMyProfileButton").addEventListener("click", () => {

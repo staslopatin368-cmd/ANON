@@ -664,11 +664,23 @@ async def like_handler(request):
                 status=404
             )
 
+        incoming_likes = await asyncio.to_thread(
+            get_incoming_likes, user_id
+        )
+
+        is_incoming_like = target_id in [
+            profile["user_id"] for profile in incoming_likes
+        ]
+
         matching_profiles = await asyncio.to_thread(
             get_matching_profiles, user_id
         )
 
-        if target_id not in [p["user_id"] for p in matching_profiles]:
+        is_available_in_feed = target_id in [
+            profile["user_id"] for profile in matching_profiles
+        ]
+
+        if not is_incoming_like and not is_available_in_feed:
             return web.json_response(
                 {"ok": False, "error": "Эта анкета сейчас недоступна"},
                 status=403
@@ -732,15 +744,28 @@ async def skip_handler(request):
                 status=404
             )
 
+        incoming_likes = await asyncio.to_thread(
+            get_incoming_likes, user_id
+        )
+
+        is_incoming_like = target_id in [
+            profile["user_id"] for profile in incoming_likes
+        ]
+
         matching_profiles = await asyncio.to_thread(
             get_matching_profiles, user_id
         )
 
-        if target_id not in [p["user_id"] for p in matching_profiles]:
+        is_available_in_feed = target_id in [
+            profile["user_id"] for profile in matching_profiles
+        ]
+
+        if not is_incoming_like and not is_available_in_feed:
             return web.json_response(
                 {"ok": False, "error": "Эта анкета сейчас недоступна"},
                 status=403
             )
+            
 
         await asyncio.to_thread(add_skip, user_id, target_id)
 

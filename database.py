@@ -224,7 +224,13 @@ def get_incoming_likes(user_id):
                   WHERE mutual.from_user = likes.to_user
                     AND mutual.to_user = likes.from_user
               )
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM profile_skips
+                  WHERE profile_skips.viewer_id = %s
+                    AND profile_skips.profile_id = profiles.user_id
+              )
             ORDER BY profiles.nickname
-        """, (user_id,)).fetchall()
+        """, (user_id, user_id)).fetchall()
 
         return [dict(like) for like in likes]
