@@ -438,6 +438,16 @@ document.getElementById("backFromLikes").addEventListener("click", () => {
     document.getElementById("mainMenu").style.display = "block";
 });
 
+document.getElementById("chatsButton").addEventListener("click", () => {
+    document.getElementById("mainMenu").style.display = "none";
+    document.getElementById("chatsScreen").style.display = "block";
+});
+
+document.getElementById("backFromChats").addEventListener("click", () => {
+    document.getElementById("chatsScreen").style.display = "none";
+    document.getElementById("mainMenu").style.display = "block";
+});
+
 document.getElementById("backFromIncomingProfile").addEventListener("click", () => {
     document.getElementById("incomingProfileScreen").style.display = "none";
     document.getElementById("likesScreen").style.display = "block";

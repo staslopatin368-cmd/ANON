@@ -3,3 +3,4 @@
 __pycache__/
 *.pyc
 anon.db
+database_backup.py
