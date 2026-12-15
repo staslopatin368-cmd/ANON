@@ -236,28 +236,74 @@ def get_incoming_likes(user_id):
         return [dict(like) for like in likes]
 
 
+
+def _are_chat_partners_eligible(connection, user1_id, user2_id):
+    """Проверяет взаимный лайк и актуальную совместимость анкет."""
+
+    profiles = connection.execute("""
+        SELECT user_id, age, gender
+        FROM profiles
+        WHERE user_id IN (%s, %s)
+    """, (user1_id, user2_id)).fetchall()
+
+    if len(profiles) != 2:
+        return False
+
+    first = next(p for p in profiles if p["user_id"] == user1_id)
+    second = next(p for p in profiles if p["user_id"] == user2_id)
+
+    if first["gender"] == second["gender"]:
+        return False
+
+    def age_range(age):
+        if age < 18:
+            return max(12, age - 2), min(17, age + 2)
+        return max(18, age - 2), age + 2
+
+    first_min, first_max = age_range(first["age"])
+    second_min, second_max = age_range(second["age"])
+
+    if not first_min <= second["age"] <= first_max:
+        return False
+
+    if not second_min <= first["age"] <= second_max:
+        return False
+
+    mutual = connection.execute("""
+        SELECT 1
+        FROM likes
+        WHERE from_user = %s AND to_user = %s
+          AND EXISTS (
+              SELECT 1
+              FROM likes
+              WHERE from_user = %s AND to_user = %s
+          )
+    """, (user1_id, user2_id, user2_id, user1_id)).fetchone()
+
+    return mutual is not None
+
+
 def create_chat_request(requester_id, recipient_id):
-    """Создаёт приглашение, если между пользователями есть взаимный лайк."""
+    """Создаёт приглашение при взаимном лайке."""
 
     if requester_id == recipient_id:
         return None
 
-    with get_connection() as connection:
-        mutual = connection.execute("""
-            SELECT 1
-            FROM likes
-            WHERE from_user = %s AND to_user = %s
-              AND EXISTS (
-                  SELECT 1
-                  FROM likes
-                  WHERE from_user = %s AND to_user = %s
-              )
-        """, (
-            requester_id, recipient_id,
-            recipient_id, requester_id
-        )).fetchone()
+    user1_id = min(requester_id, recipient_id)
+    user2_id = max(requester_id, recipient_id)
 
-        if not mutual:
+    with get_connection() as connection:
+        if not _are_chat_partners_eligible(
+            connection, requester_id, recipient_id
+        ):
+            return None
+
+        existing_chat = connection.execute("""
+            SELECT id FROM chats
+            WHERE user1_id = %s AND user2_id = %s
+        """, (user1_id, user2_id)).fetchone()
+
+        if existing_chat:
             return None
 
         request = connection.execute("""
@@ -270,12 +316,35 @@ def create_chat_request(requester_id, recipient_id):
         return request["id"] if request else None
 
 
+def get_incoming_chat_requests(user_id):
+    """Возвращает входящие ожидающие приглашения."""
+
+    with get_connection() as connection:
+        requests = connection.execute("""
+            SELECT
+                chat_requests.id,
+                chat_requests.requester_id,
+                profiles.nickname,
+                profiles.avatar,
+                profiles.age,
+                profiles.city
+            FROM chat_requests
+            JOIN profiles
+                ON profiles.user_id = chat_requests.requester_id
+            WHERE chat_requests.recipient_id = %s
+              AND chat_requests.status = 'pending'
+            ORDER BY chat_requests.created_at DESC
+        """, (user_id,)).fetchall()
+
+        return [dict(request) for request in requests]
+
+
 def respond_chat_request(request_id, user_id, accept):
     """Принимает или отклоняет приглашение."""
 
     with get_connection() as connection:
         request = connection.execute("""
-            SELECT requester_id, recipient_id
+            SELECT id, requester_id, recipient_id
             FROM chat_requests
             WHERE id = %s
               AND recipient_id = %s
@@ -287,7 +356,6 @@ def respond_chat_request(request_id, user_id, accept):
             return None
 
         requester_id = request["requester_id"]
-        recipient_id = request["recipient_id"]
 
         if not accept:
             connection.execute("""
@@ -299,33 +367,26 @@ def respond_chat_request(request_id, user_id, accept):
 
             return "declined"
 
-        mutual = connection.execute("""
-            SELECT 1
-            FROM likes
-            WHERE from_user = %s AND to_user = %s
-              AND EXISTS (
-                  SELECT 1
-                  FROM likes
-                  WHERE from_user = %s AND to_user = %s
-              )
-        """, (
-            requester_id, recipient_id,
-            recipient_id, requester_id
-        )).fetchone()
-
-        if not mutual:
+        if not _are_chat_partners_eligible(
+            connection, requester_id, user_id
+        ):
             return None
 
-        user1_id = min(requester_id, recipient_id)
-        user2_id = max(requester_id, recipient_id)
+        user1_id = min(requester_id, user_id)
+        user2_id = max(requester_id, user_id)
 
         chat = connection.execute("""
             INSERT INTO chats (user1_id, user2_id)
             VALUES (%s, %s)
-            ON CONFLICT (user1_id, user2_id)
-            DO UPDATE SET user1_id = EXCLUDED.user1_id
+            ON CONFLICT (user1_id, user2_id) DO NOTHING
             RETURNING id
         """, (user1_id, user2_id)).fetchone()
+
+        if not chat:
+            chat = connection.execute("""
+                SELECT id FROM chats
+                WHERE user1_id = %s AND user2_id = %s
+            """, (user1_id, user2_id)).fetchone()
 
         connection.execute("""
             UPDATE chat_requests
@@ -344,21 +405,9 @@ def get_user_chats(user_id):
         chats = connection.execute("""
             SELECT
                 chats.id AS chat_id,
-                CASE
-                    WHEN chats.user1_id = %s
-                    THEN profiles2.user_id
-                    ELSE profiles1.user_id
-                END AS partner_id,
-                CASE
-                    WHEN chats.user1_id = %s
-                    THEN profiles2.nickname
-                    ELSE profiles1.nickname
-                END AS partner_nickname,
-                CASE
-                    WHEN chats.user1_id = %s
-                    THEN profiles2.avatar
-                    ELSE profiles1.avatar
-                END AS partner_avatar,
+                partner.user_id AS partner_id,
+                partner.nickname AS partner_nickname,
+                partner.avatar AS partner_avatar,
                 (
                     SELECT content
                     FROM messages
@@ -366,18 +415,17 @@ def get_user_chats(user_id):
                     ORDER BY created_at DESC, id DESC
                     LIMIT 1
                 ) AS last_message,
-                chats.created_at
+                chats.created_at::text AS created_at
             FROM chats
-            JOIN profiles AS profiles1
-                ON profiles1.user_id = chats.user1_id
-            JOIN profiles AS profiles2
-                ON profiles2.user_id = chats.user2_id
+            JOIN profiles AS partner
+                ON partner.user_id = CASE
+                    WHEN chats.user1_id = %s
+                    THEN chats.user2_id
+                    ELSE chats.user1_id
+                END
             WHERE chats.user1_id = %s OR chats.user2_id = %s
             ORDER BY chats.created_at DESC
-        """, (
-            user_id, user_id, user_id,
-            user_id, user_id
-        )).fetchall()
+        """, (user_id, user_id, user_id)).fetchall()
 
         return [dict(chat) for chat in chats]
 
@@ -385,9 +433,12 @@ def get_user_chats(user_id):
 def send_message(chat_id, sender_id, content):
     """Отправляет сообщение только участнику чата."""
 
+    if not isinstance(content, str):
+        return None
+
     content = content.strip()
 
-    if not content:
+    if not content or len(content) > 2000:
         return None
 
     with get_connection() as connection:
@@ -404,7 +455,7 @@ def send_message(chat_id, sender_id, content):
         message = connection.execute("""
             INSERT INTO messages (chat_id, sender_id, content)
             VALUES (%s, %s, %s)
-            RETURNING id, chat_id, sender_id, content, created_at
+            RETURNING id, chat_id, sender_id, content, created_at::text AS created_at
         """, (chat_id, sender_id, content)).fetchone()
 
         return dict(message)
@@ -425,7 +476,7 @@ def get_chat_messages(chat_id, user_id):
             return []
 
         messages = connection.execute("""
-            SELECT id, chat_id, sender_id, content, created_at
+            SELECT id, chat_id, sender_id, content, created_at::text AS created_at
             FROM messages
             WHERE chat_id = %s
             ORDER BY created_at ASC, id ASC

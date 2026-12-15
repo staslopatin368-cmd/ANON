@@ -38,7 +38,13 @@ from database import (
     add_like,
     add_skip,
     is_mutual_like,
-    get_incoming_likes
+    get_incoming_likes,
+    create_chat_request,
+    get_incoming_chat_requests,
+    respond_chat_request,
+    get_user_chats,
+    send_message,
+    get_chat_messages
 )
 
 
@@ -845,6 +851,306 @@ async def incoming_likes_handler(request):
             status=500
         )
 
+
+async def create_chat_request_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    recipient_id = body.get("recipient_id")
+
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    if isinstance(recipient_id, bool) or not isinstance(recipient_id, int):
+        return web.json_response(
+            {"ok": False, "error": "Некорректный ID пользователя"},
+            status=400
+        )
+
+    try:
+        request_id = await asyncio.to_thread(
+            create_chat_request,
+            user["id"],
+            recipient_id
+        )
+
+        if not request_id:
+            return web.json_response({
+                "ok": False,
+                "error": "Нельзя отправить приглашение. Проверьте взаимную симпатию или наличие чата."
+            }, status=400)
+
+        return web.json_response({
+            "ok": True,
+            "request_id": request_id
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка создания приглашения")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось отправить приглашение"},
+            status=500
+        )
+
+
+async def incoming_chat_requests_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    try:
+        requests = await asyncio.to_thread(
+            get_incoming_chat_requests,
+            user["id"]
+        )
+
+        return web.json_response({
+            "ok": True,
+            "requests": requests
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка загрузки приглашений")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось загрузить приглашения"},
+            status=500
+        )
+
+
+async def respond_chat_request_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    request_id = body.get("request_id")
+    accept = body.get("accept")
+
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    if isinstance(request_id, bool) or not isinstance(request_id, int):
+        return web.json_response(
+            {"ok": False, "error": "Некорректный ID приглашения"},
+            status=400
+        )
+
+    if not isinstance(accept, bool):
+        return web.json_response(
+            {"ok": False, "error": "Некорректный ответ"},
+            status=400
+        )
+
+    try:
+        result = await asyncio.to_thread(
+            respond_chat_request,
+            request_id,
+            user["id"],
+            accept
+        )
+
+        if result is None:
+            return web.json_response(
+                {"ok": False, "error": "Приглашение недоступно или симпатия больше не взаимна"},
+                status=400
+            )
+
+        return web.json_response({
+            "ok": True,
+            "result": result,
+            "chat_id": result if accept else None
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка ответа на приглашение")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось обработать приглашение"},
+            status=500
+        )
+
+
+async def chats_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    try:
+        chats = await asyncio.to_thread(
+            get_user_chats,
+            user["id"]
+        )
+
+        return web.json_response({
+            "ok": True,
+            "chats": chats
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка загрузки чатов")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось загрузить чаты"},
+            status=500
+        )
+
+
+async def chat_messages_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    chat_id = body.get("chat_id")
+
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    if isinstance(chat_id, bool) or not isinstance(chat_id, int):
+        return web.json_response(
+            {"ok": False, "error": "Некорректный ID чата"},
+            status=400
+        )
+
+    try:
+        messages = await asyncio.to_thread(
+            get_chat_messages,
+            chat_id,
+            user["id"]
+        )
+
+        return web.json_response({
+            "ok": True,
+            "messages": messages
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка загрузки сообщений")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось загрузить сообщения"},
+            status=500
+        )
+
+
+async def send_message_handler(request):
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response(
+            {"ok": False, "error": "Invalid JSON"},
+            status=400
+        )
+
+    init_data = body.get("initData")
+    chat_id = body.get("chat_id")
+    content = body.get("content")
+
+    user = validate_telegram_data(init_data) if isinstance(init_data, str) else None
+
+    if not user:
+        return web.json_response(
+            {"ok": False, "error": "Invalid authorization"},
+            status=401
+        )
+
+    if isinstance(chat_id, bool) or not isinstance(chat_id, int):
+        return web.json_response(
+            {"ok": False, "error": "Некорректный ID чата"},
+            status=400
+        )
+
+    if not isinstance(content, str) or not content.strip() or len(content) > 2000:
+        return web.json_response(
+            {"ok": False, "error": "Сообщение должно содержать от 1 до 2000 символов"},
+            status=400
+        )
+
+    try:
+        message = await asyncio.to_thread(
+            send_message,
+            chat_id,
+            user["id"],
+            content
+        )
+
+        if not message:
+            return web.json_response(
+                {"ok": False, "error": "Не удалось отправить сообщение"},
+                status=403
+            )
+
+        return web.json_response({
+            "ok": True,
+            "message": message
+        })
+
+    except Exception:
+        import logging
+        logging.exception("Ошибка отправки сообщения")
+        return web.json_response(
+            {"ok": False, "error": "Не удалось отправить сообщение"},
+            status=500
+        )
+
+
 async def start_web_server():
     app = web.Application()
     app.router.add_get("/", index_handler)
@@ -859,6 +1165,35 @@ async def start_web_server():
     app.router.add_post("/api/browse", browse_handler)
     app.router.add_post("/api/like", like_handler)
     app.router.add_post("/api/skip", skip_handler)
+    app.router.add_post(
+        "/api/chat-request",
+        create_chat_request_handler
+    )
+
+    app.router.add_post(
+        "/api/incoming-chat-requests",
+        incoming_chat_requests_handler
+    )
+
+    app.router.add_post(
+        "/api/respond-chat-request",
+        respond_chat_request_handler
+    )
+
+    app.router.add_post(
+        "/api/chats",
+        chats_handler
+    )
+
+    app.router.add_post(
+        "/api/chat-messages",
+        chat_messages_handler
+    )
+
+    app.router.add_post(
+        "/api/send-message",
+        send_message_handler
+    )
     app.router.add_get("/{filename}", static_handler)
     runner = web.AppRunner(app)
     await runner.setup()
