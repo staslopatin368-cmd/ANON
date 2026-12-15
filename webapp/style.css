@@ -585,3 +585,25 @@ h1 {
     transform: scale(0.98);
     opacity: 0.85;
 }
+
+/* КНОПКА НАЗАД В ЧАТАХ */
+
+#backFromChats {
+    display: block;
+    width: 100%;
+    min-height: 58px;
+    margin-top: 24px;
+    padding: 17px 20px;
+    border: 1px solid #49366d;
+    border-radius: 15px;
+    background: #211a30;
+    color: #c4b5fd;
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#backFromChats:active {
+    transform: scale(0.98);
+    opacity: 0.85;
+}
