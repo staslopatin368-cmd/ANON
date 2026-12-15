@@ -234,3 +234,201 @@ def get_incoming_likes(user_id):
         """, (user_id, user_id)).fetchall()
 
         return [dict(like) for like in likes]
+
+
+def create_chat_request(requester_id, recipient_id):
+    """Создаёт приглашение, если между пользователями есть взаимный лайк."""
+
+    if requester_id == recipient_id:
+        return None
+
+    with get_connection() as connection:
+        mutual = connection.execute("""
+            SELECT 1
+            FROM likes
+            WHERE from_user = %s AND to_user = %s
+              AND EXISTS (
+                  SELECT 1
+                  FROM likes
+                  WHERE from_user = %s AND to_user = %s
+              )
+        """, (
+            requester_id, recipient_id,
+            recipient_id, requester_id
+        )).fetchone()
+
+        if not mutual:
+            return None
+
+        request = connection.execute("""
+            INSERT INTO chat_requests (requester_id, recipient_id)
+            VALUES (%s, %s)
+            ON CONFLICT DO NOTHING
+            RETURNING id
+        """, (requester_id, recipient_id)).fetchone()
+
+        return request["id"] if request else None
+
+
+def respond_chat_request(request_id, user_id, accept):
+    """Принимает или отклоняет приглашение."""
+
+    with get_connection() as connection:
+        request = connection.execute("""
+            SELECT requester_id, recipient_id
+            FROM chat_requests
+            WHERE id = %s
+              AND recipient_id = %s
+              AND status = 'pending'
+            FOR UPDATE
+        """, (request_id, user_id)).fetchone()
+
+        if not request:
+            return None
+
+        requester_id = request["requester_id"]
+        recipient_id = request["recipient_id"]
+
+        if not accept:
+            connection.execute("""
+                UPDATE chat_requests
+                SET status = 'declined',
+                    updated_at = NOW()
+                WHERE id = %s
+            """, (request_id,))
+
+            return "declined"
+
+        mutual = connection.execute("""
+            SELECT 1
+            FROM likes
+            WHERE from_user = %s AND to_user = %s
+              AND EXISTS (
+                  SELECT 1
+                  FROM likes
+                  WHERE from_user = %s AND to_user = %s
+              )
+        """, (
+            requester_id, recipient_id,
+            recipient_id, requester_id
+        )).fetchone()
+
+        if not mutual:
+            return None
+
+        user1_id = min(requester_id, recipient_id)
+        user2_id = max(requester_id, recipient_id)
+
+        chat = connection.execute("""
+            INSERT INTO chats (user1_id, user2_id)
+            VALUES (%s, %s)
+            ON CONFLICT (user1_id, user2_id)
+            DO UPDATE SET user1_id = EXCLUDED.user1_id
+            RETURNING id
+        """, (user1_id, user2_id)).fetchone()
+
+        connection.execute("""
+            UPDATE chat_requests
+            SET status = 'accepted',
+                updated_at = NOW()
+            WHERE id = %s
+        """, (request_id,))
+
+        return chat["id"]
+
+
+def get_user_chats(user_id):
+    """Возвращает чаты пользователя."""
+
+    with get_connection() as connection:
+        chats = connection.execute("""
+            SELECT
+                chats.id AS chat_id,
+                CASE
+                    WHEN chats.user1_id = %s
+                    THEN profiles2.user_id
+                    ELSE profiles1.user_id
+                END AS partner_id,
+                CASE
+                    WHEN chats.user1_id = %s
+                    THEN profiles2.nickname
+                    ELSE profiles1.nickname
+                END AS partner_nickname,
+                CASE
+                    WHEN chats.user1_id = %s
+                    THEN profiles2.avatar
+                    ELSE profiles1.avatar
+                END AS partner_avatar,
+                (
+                    SELECT content
+                    FROM messages
+                    WHERE messages.chat_id = chats.id
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT 1
+                ) AS last_message,
+                chats.created_at
+            FROM chats
+            JOIN profiles AS profiles1
+                ON profiles1.user_id = chats.user1_id
+            JOIN profiles AS profiles2
+                ON profiles2.user_id = chats.user2_id
+            WHERE chats.user1_id = %s OR chats.user2_id = %s
+            ORDER BY chats.created_at DESC
+        """, (
+            user_id, user_id, user_id,
+            user_id, user_id
+        )).fetchall()
+
+        return [dict(chat) for chat in chats]
+
+
+def send_message(chat_id, sender_id, content):
+    """Отправляет сообщение только участнику чата."""
+
+    content = content.strip()
+
+    if not content:
+        return None
+
+    with get_connection() as connection:
+        participant = connection.execute("""
+            SELECT 1
+            FROM chats
+            WHERE id = %s
+              AND (user1_id = %s OR user2_id = %s)
+        """, (chat_id, sender_id, sender_id)).fetchone()
+
+        if not participant:
+            return None
+
+        message = connection.execute("""
+            INSERT INTO messages (chat_id, sender_id, content)
+            VALUES (%s, %s, %s)
+            RETURNING id, chat_id, sender_id, content, created_at
+        """, (chat_id, sender_id, content)).fetchone()
+
+        return dict(message)
+
+
+def get_chat_messages(chat_id, user_id):
+    """Возвращает сообщения только участнику чата."""
+
+    with get_connection() as connection:
+        participant = connection.execute("""
+            SELECT 1
+            FROM chats
+            WHERE id = %s
+              AND (user1_id = %s OR user2_id = %s)
+        """, (chat_id, user_id, user_id)).fetchone()
+
+        if not participant:
+            return []
+
+        messages = connection.execute("""
+            SELECT id, chat_id, sender_id, content, created_at
+            FROM messages
+            WHERE chat_id = %s
+            ORDER BY created_at ASC, id ASC
+        """, (chat_id,)).fetchall()
+
+        return [dict(message) for message in messages]
