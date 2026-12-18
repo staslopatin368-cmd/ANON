@@ -657,3 +657,241 @@ document.getElementById("confirmDeleteButton").addEventListener("click", async (
         button.textContent = "Да, удалить";
     }
 });
+
+// ==============================
+// ЧАТЫ ANON
+// ==============================
+
+let activeChatId = null;
+let activeChatPartnerId = null;
+let chatPollingInterval = null;
+let isLoadingMessages = false;
+
+const currentUserId = tg?.initDataUnsafe?.user?.id;
+
+async function loadChats() {
+    const list = document.getElementById("chatsList");
+    const empty = document.getElementById("emptyChats");
+
+    list.textContent = "Загрузка чатов...";
+    empty.style.display = "none";
+
+    try {
+        const response = await fetch("/api/chats", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.ok) {
+            throw new Error(result.error || "Не удалось загрузить чаты");
+        }
+
+        list.replaceChildren();
+
+        if (!result.chats || result.chats.length === 0) {
+            empty.style.display = "block";
+            return;
+        }
+
+        result.chats.forEach(chat => {
+            const item = document.createElement("div");
+            item.className = "chat-item";
+
+            const nickname = document.createElement("h3");
+            nickname.textContent = chat.partner_nickname || "Пользователь";
+
+            const lastMessage = document.createElement("p");
+            lastMessage.textContent = chat.last_message || "Начните общение";
+
+            item.append(nickname, lastMessage);
+
+            item.addEventListener("click", () => {
+                openChat(chat);
+            });
+
+            list.appendChild(item);
+        });
+
+    } catch (error) {
+        console.error("Ошибка загрузки чатов:", error);
+        list.textContent = "Не удалось загрузить чаты. Попробуй позже.";
+    }
+}
+
+async function openChat(chat) {
+    activeChatId = chat.chat_id;
+    activeChatPartnerId = chat.partner_id;
+
+    document.getElementById("chatsScreen").style.display = "none";
+    document.getElementById("chatConversationScreen").style.display = "block";
+    document.getElementById("chatPartnerName").textContent =
+        chat.partner_nickname || "Переписка";
+
+    await loadChatMessages();
+
+    stopChatPolling();
+
+    chatPollingInterval = setInterval(() => {
+        if (document.visibilityState === "visible" && activeChatId !== null) {
+            loadChatMessages();
+        }
+    }, 4000);
+}
+
+async function loadChatMessages() {
+    if (activeChatId === null || isLoadingMessages) {
+        return;
+    }
+
+    isLoadingMessages = true;
+
+    const container = document.getElementById("chatMessages");
+    const wasNearBottom =
+        container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+
+    try {
+        const response = await fetch("/api/chat-messages", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData,
+                chat_id: activeChatId
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.ok) {
+            throw new Error(result.error || "Не удалось загрузить сообщения");
+        }
+
+        container.replaceChildren();
+
+        if (!result.messages || result.messages.length === 0) {
+            const emptyMessage = document.createElement("p");
+            emptyMessage.textContent = "Пока нет сообщений. Напиши первым!";
+            container.appendChild(emptyMessage);
+            return;
+        }
+
+        result.messages.forEach(message => {
+            const bubble = document.createElement("div");
+
+            bubble.className =
+                String(message.sender_id) === String(currentUserId)
+                    ? "chat-message own"
+                    : "chat-message partner";
+
+            const content = document.createElement("div");
+            content.textContent = message.content || "";
+
+            const time = document.createElement("time");
+
+            if (message.created_at) {
+                const date = new Date(message.created_at);
+
+                time.textContent = Number.isNaN(date.getTime())
+                    ? ""
+                    : date.toLocaleTimeString("ru-RU", {
+                        hour: "2-digit",
+                        minute: "2-digit"
+                    });
+            }
+
+            bubble.append(content, time);
+            container.appendChild(bubble);
+        });
+
+        if (wasNearBottom) {
+            container.scrollTop = container.scrollHeight;
+        }
+
+    } catch (error) {
+        console.error("Ошибка загрузки сообщений:", error);
+        container.textContent = "Не удалось загрузить сообщения.";
+    } finally {
+        isLoadingMessages = false;
+    }
+}
+
+function stopChatPolling() {
+    if (chatPollingInterval !== null) {
+        clearInterval(chatPollingInterval);
+        chatPollingInterval = null;
+    }
+}
+
+document.getElementById("chatsButton").addEventListener("click", async () => {
+    await loadChats();
+});
+
+document.getElementById("backToChats").addEventListener("click", async () => {
+    stopChatPolling();
+
+    activeChatId = null;
+    activeChatPartnerId = null;
+
+    document.getElementById("chatConversationScreen").style.display = "none";
+    document.getElementById("chatsScreen").style.display = "block";
+
+    await loadChats();
+});
+
+document.getElementById("chatMessageForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (activeChatId === null) {
+        return;
+    }
+
+    const input = document.getElementById("chatMessageInput");
+    const button = document.getElementById("sendMessageButton");
+    const content = input.value.trim();
+
+    if (!content) {
+        return;
+    }
+
+    button.disabled = true;
+
+    try {
+        const response = await fetch("/api/send-message", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData,
+                chat_id: activeChatId,
+                content: content
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.ok) {
+            throw new Error(result.error || "Не удалось отправить сообщение");
+        }
+
+        input.value = "";
+
+        await loadChatMessages();
+        await loadChats();
+
+    } catch (error) {
+        console.error("Ошибка отправки сообщения:", error);
+        tg.showAlert(error.message || "Не удалось отправить сообщение");
+    } finally {
+        button.disabled = false;
+        input.focus();
+    }
+});

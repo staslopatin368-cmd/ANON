@@ -313,10 +313,35 @@
     </button>
 
 </section>
+<section id="chatConversationScreen" style="display: none;">
 
+    <div class="chat-header">
+        <button id="backToChats">← Назад</button>
+        <h2 id="chatPartnerName">Переписка</h2>
+    </div>
+
+    <div id="chatMessages">
+        <p>Загрузка сообщений...</p>
+    </div>
+
+    <form id="chatMessageForm">
+        <textarea
+            id="chatMessageInput"
+            maxlength="2000"
+            placeholder="Напиши сообщение..."
+            rows="2"
+            required
+        ></textarea>
+
+        <button type="submit" id="sendMessageButton">
+            Отправить
+        </button>
+    </form>
+
+</section>
 </main>
 
-    <script src="app.js?v=11"></script>
+    <script src="app.js?v=12"></script>
 
 </body>
 </html>
