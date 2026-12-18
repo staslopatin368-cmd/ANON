@@ -203,6 +203,7 @@ def is_mutual_like(user1, user2):
 
         return result is not None
 
+
 def get_incoming_likes(user_id):
     with get_connection() as connection:
         likes = connection.execute("""
@@ -213,17 +214,17 @@ def get_incoming_likes(user_id):
                 profiles.age,
                 profiles.city,
                 profiles.interests,
-                profiles.bio
+                profiles.bio,
+                EXISTS (
+                    SELECT 1
+                    FROM likes AS mutual
+                    WHERE mutual.from_user = likes.to_user
+                      AND mutual.to_user = likes.from_user
+                ) AS mutual
             FROM likes
             JOIN profiles
                 ON profiles.user_id = likes.from_user
             WHERE likes.to_user = %s
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM likes AS mutual
-                  WHERE mutual.from_user = likes.to_user
-                    AND mutual.to_user = likes.from_user
-              )
               AND NOT EXISTS (
                   SELECT 1
                   FROM profile_skips
@@ -234,7 +235,6 @@ def get_incoming_likes(user_id):
         """, (user_id, user_id)).fetchall()
 
         return [dict(like) for like in likes]
-
 
 
 def _are_chat_partners_eligible(connection, user1_id, user2_id):

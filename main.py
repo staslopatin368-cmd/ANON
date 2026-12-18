@@ -832,7 +832,8 @@ async def incoming_likes_handler(request):
                 "age": item["age"],
                 "city": item["city"],
                 "interests": item["interests"],
-                "bio": item["bio"]
+                "bio": item["bio"],
+                "mutual": item["mutual"]
             }
             for item in likes
         ]

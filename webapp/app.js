@@ -3,6 +3,7 @@ const tg = window.Telegram?.WebApp;
 const isTelegram = Boolean(tg && tg.initData);
 
 let selectedIncomingProfileId = null;
+let selectedIncomingProfileMutual = false;
 
 if (isTelegram) {
     tg.ready();
@@ -385,6 +386,12 @@ async function loadIncomingLikes() {
 
             viewButton.addEventListener("click", () => {
                 selectedIncomingProfileId = profile.id;
+                selectedIncomingProfileMutual = Boolean(profile.mutual);
+                const replyButton = document.getElementById("replyIncomingLikeButton");
+
+                replyButton.textContent = selectedIncomingProfileMutual
+                ? "Пригласить в чат"
+                : "Ответить лайком";
 
                 document.getElementById("incomingProfileNickname").textContent =
                     `${profile.nickname}, ${profile.age}`;
@@ -448,18 +455,79 @@ document.getElementById("backFromChats").addEventListener("click", () => {
     document.getElementById("mainMenu").style.display = "block";
 });
 
+document.getElementById("incomingChatRequestsButton").addEventListener("click", async () => {
+    document.getElementById("chatsScreen").style.display = "none";
+    document.getElementById("incomingChatRequestsScreen").style.display = "block";
+
+    await loadIncomingChatRequests();
+});
+
+document.getElementById("backFromChatRequests").addEventListener("click", () => {
+    document.getElementById("incomingChatRequestsScreen").style.display = "none";
+    document.getElementById("chatsScreen").style.display = "block";
+});
+
 document.getElementById("backFromIncomingProfile").addEventListener("click", () => {
     document.getElementById("incomingProfileScreen").style.display = "none";
     document.getElementById("likesScreen").style.display = "block";
 });
 
 document.getElementById("replyIncomingLikeButton").addEventListener("click", async () => {
-    await sendIncomingProfileAction("/api/like");
+    if (selectedIncomingProfileMutual) {
+        await sendChatRequest();
+    } else {
+        await sendIncomingProfileAction("/api/like");
+    }
 });
 
 document.getElementById("skipIncomingLikeButton").addEventListener("click", async () => {
     await sendIncomingProfileAction("/api/skip");
 });
+
+async function sendChatRequest() {
+    if (!selectedIncomingProfileId) {
+        tg.showAlert("Анкета не выбрана");
+        return;
+    }
+
+    const button = document.getElementById("replyIncomingLikeButton");
+    button.disabled = true;
+    button.textContent = "Отправляем...";
+
+    try {
+        const response = await fetch("/api/chat-request", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData,
+                recipient_id: selectedIncomingProfileId
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Не удалось отправить приглашение");
+        }
+
+        tg.showAlert("Приглашение в чат отправлено!");
+
+        selectedIncomingProfileId = null;
+        selectedIncomingProfileMutual = false;
+
+        document.getElementById("incomingProfileScreen").style.display = "none";
+        document.getElementById("likesScreen").style.display = "block";
+
+    } catch (error) {
+        console.error("Ошибка отправки приглашения:", error);
+        tg.showAlert(error.message || "Ошибка отправки приглашения");
+    } finally {
+        button.disabled = false;
+        button.textContent = "Пригласить в чат";
+    }
+}
 
 document.getElementById("editMyProfileButton").addEventListener("click", () => {
     document.getElementById("myProfileScreen").style.display = "none";
@@ -722,6 +790,132 @@ async function loadChats() {
     } catch (error) {
         console.error("Ошибка загрузки чатов:", error);
         list.textContent = "Не удалось загрузить чаты. Попробуй позже.";
+    }
+}
+
+async function loadIncomingChatRequests() {
+    const list = document.getElementById("incomingChatRequestsList");
+    const empty = document.getElementById("emptyChatRequests");
+
+    list.textContent = "Загрузка приглашений...";
+    empty.style.display = "none";
+
+    try {
+        const response = await fetch("/api/incoming-chat-requests", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.ok) {
+            throw new Error(result.error || "Не удалось загрузить приглашения");
+        }
+
+        list.replaceChildren();
+
+        if (!result.requests || result.requests.length === 0) {
+            empty.style.display = "block";
+            return;
+        }
+
+        result.requests.forEach(request => {
+            const item = document.createElement("div");
+            item.className = "chat-request-card";
+
+            const nickname = document.createElement("h3");
+            nickname.textContent =
+                `${request.nickname}, ${request.age}`;
+
+            const city = document.createElement("p");
+            city.textContent = request.city || "Город не указан";
+
+            const acceptButton = document.createElement("button");
+            acceptButton.textContent = "Начать чат";
+
+            acceptButton.addEventListener("click", async () => {
+                await respondToChatRequest(request, true);
+            });
+
+            const declineButton = document.createElement("button");
+            declineButton.textContent = "Отклонить";
+
+            declineButton.addEventListener("click", async () => {
+                await respondToChatRequest(request, false);
+            });
+
+            item.append(
+                nickname,
+                city,
+                acceptButton,
+                declineButton
+            );
+
+            list.appendChild(item);
+        });
+
+    } catch (error) {
+        console.error("Ошибка загрузки приглашений:", error);
+        list.textContent = "Не удалось загрузить приглашения.";
+        tg.showAlert(error.message || "Ошибка загрузки приглашений");
+    }
+}
+
+async function respondToChatRequest(request, accept) {
+    const buttons = document.querySelectorAll(
+        "#incomingChatRequestsList button"
+    );
+
+    buttons.forEach(button => button.disabled = true);
+
+    try {
+        const response = await fetch("/api/respond-chat-request", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                initData: tg.initData,
+                request_id: request.id,
+                accept: accept
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.ok) {
+            throw new Error(result.error || "Не удалось обработать приглашение");
+        }
+
+        if (accept) {
+            if (!result.chat_id) {
+                throw new Error("Сервер не вернул ID чата");
+            }
+
+            stopChatPolling();
+
+            document.getElementById("incomingChatRequestsScreen").style.display = "none";
+
+            await openChat({
+                chat_id: result.chat_id,
+                partner_id: request.requester_id,
+                partner_nickname: request.nickname
+            });
+
+        } else {
+            tg.showAlert("Приглашение отклонено.");
+            await loadIncomingChatRequests();
+        }
+
+    } catch (error) {
+        console.error("Ошибка обработки приглашения:", error);
+        tg.showAlert(error.message || "Произошла ошибка");
+        buttons.forEach(button => button.disabled = false);
     }
 }
 

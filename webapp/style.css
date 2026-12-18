@@ -746,3 +746,98 @@ h1 {
     opacity: 0.5;
     cursor: not-allowed;
 }
+/* КНОПКИ ПРИГЛАШЕНИЙ В ЧАТ */
+
+#incomingChatRequestsButton,
+#backFromChatRequests {
+    display: block;
+    width: 100%;
+    min-height: 58px;
+    margin-top: 16px;
+    padding: 17px 20px;
+    border-radius: 15px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#incomingChatRequestsButton {
+    border: none;
+    background: linear-gradient(135deg, #9333ea, #6366f1);
+    color: white;
+}
+
+#backFromChatRequests {
+    border: 1px solid #49366d;
+    background: #211a30;
+    color: #c4b5fd;
+}
+
+#incomingChatRequestsButton:active,
+#backFromChatRequests:active {
+    transform: scale(0.98);
+    opacity: 0.85;
+}
+/* ВХОДЯЩИЕ ПРИГЛАШЕНИЯ В ЧАТ */
+
+#incomingChatRequestsList {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: 20px;
+    text-align: left;
+}
+
+#incomingChatRequestsList .chat-request-card {
+    padding: 20px;
+    border: 1px solid #49366d;
+    border-radius: 18px;
+    background: linear-gradient(145deg, #211a30, #171322);
+}
+
+#incomingChatRequestsList h3 {
+    margin-bottom: 8px;
+    font-size: 19px;
+    color: white;
+}
+
+#incomingChatRequestsList p {
+    margin-bottom: 8px;
+    color: #a49ab8;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+#incomingChatRequestsList button {
+    display: block;
+    width: 100%;
+    min-height: 54px;
+    margin-top: 12px;
+    padding: 15px;
+    border: none;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#incomingChatRequestsList button:first-of-type {
+    background: linear-gradient(135deg, #9333ea, #6366f1);
+    color: white;
+}
+
+#incomingChatRequestsList button:last-of-type {
+    background: #393044;
+    color: #d1c5e5;
+}
+
+#incomingChatRequestsList button:active {
+    transform: scale(0.98);
+    opacity: 0.85;
+}
+
+#emptyChatRequests {
+    margin-top: 25px;
+    color: #a1a1aa;
+    text-align: center;
+}
